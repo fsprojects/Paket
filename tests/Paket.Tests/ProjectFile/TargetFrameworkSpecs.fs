@@ -78,3 +78,27 @@ let ``ignores an empty entry of TargetFrameworks`` () =
 let ``declares the target profile of the framework in the project file`` () =
     let p = sdkProject "<TargetFramework>net48</TargetFramework>"
     p.GetDeclaredTargetProfiles() |> shouldEqual [TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_8)]
+
+[<TestCase("<TargetFramework>netstandard2.0</TargetFramework><TargetFrameworks>netstandard2.0;net45</TargetFrameworks>", "netstandard2.0")>]
+[<TestCase("<TargetFramework></TargetFramework><TargetFrameworks>net472;net8.0</TargetFrameworks>", "net472;net8.0")>]
+[<TestCase("<TargetFrameworks>net472;net8.0</TargetFrameworks>", "net472;net8.0")>]
+let ``a build compiles TargetFramework when it is set, else TargetFrameworks`` (properties:string) (frameworks:string) =
+    // as the SDK, unlike the declared target profiles
+    (sdkProject properties).GetBuildTargetProfiles "Debug" "" |> List.map string |> shouldEqual (List.ofArray (frameworks.Split ';'))
+
+[<TestCase("Release", "netstandard2.0;net45;net47")>]
+[<TestCase("release", "netstandard2.0;net45;net47")>]
+[<TestCase("DotnetCore", "netstandard2.0")>]
+let ``a build compiles the frameworks that the project file declares for its configuration`` (configuration:string) (frameworks:string) =
+    let p =
+        sdkProject """<TargetFramework Condition=" '$(Configuration)' == 'DotnetCore' ">netstandard2.0</TargetFramework>
+<TargetFrameworks Condition=" '$(Configuration)' == 'Debug' Or '$(Configuration)' == 'Release' ">netstandard2.0;net45;net47</TargetFrameworks>"""
+    p.GetBuildTargetProfiles configuration "" |> List.map string |> shouldEqual (List.ofArray (frameworks.Split ';'))
+
+[<TestCase("Release", "netstandard2.0;net461")>]
+[<TestCase("Debug", "netstandard2.0")>]
+let ``a build compiles the frameworks that a condition on its configuration sets in place of the others`` (configuration:string) (frameworks:string) =
+    let p =
+        sdkProject """<TargetFrameworks>netstandard2.0</TargetFrameworks>
+<TargetFrameworks Condition=" '$(Configuration)' == 'Release' ">netstandard2.0;net461</TargetFrameworks>"""
+    p.GetBuildTargetProfiles configuration "" |> List.map string |> shouldEqual (List.ofArray (frameworks.Split ';'))

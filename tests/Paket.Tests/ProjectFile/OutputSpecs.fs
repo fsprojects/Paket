@@ -305,9 +305,10 @@ let private sdkProject (properties:string) =
 </Project>""" properties
     ProjectFile.LoadFromString("Project.csproj", content)
 
+// paket pack looks for the output folder of each target profile of a build of the project
 let private outputDirectoriesOfSdkProject (properties:string) =
     let projectFile = sdkProject properties
-    projectFile.GetTargetProfiles()
+    projectFile.GetBuildTargetProfiles "Debug" ""
     |> List.map (fun profile -> projectFile.GetOutputDirectory "Debug" "" (Some profile))
 
 [<TestCase("TargetFramework", "net8.0-windows")>]
@@ -325,6 +326,17 @@ let ``should detect output path of each target framework of a netsdk project tha
     outputDirectoriesOfSdkProject (sprintf "<TargetFramework>%s</TargetFramework><TargetFrameworks>net472;net8.0</TargetFrameworks>" targetFramework)
     |> shouldEqual [ for framework in ["net472"; "net8.0"] -> System.IO.Path.Combine("bin", "Debug", framework) |> normalizePath ]
 
+[<Test>]
+let ``should detect output path of the target framework of a netsdk project that sets it next to TargetFrameworks`` () =
+    // the SDK only builds TargetFramework
+    outputDirectoriesOfSdkProject "<TargetFramework>netstandard2.0</TargetFramework><TargetFrameworks>netstandard2.0;net45</TargetFrameworks>"
+    |> shouldEqual [ System.IO.Path.Combine("bin", "Debug", "netstandard2.0") |> normalizePath ]
+
+[<Test>]
+let ``should detect output path of each target framework that a netsdk project declares for the configuration`` () =
+    outputDirectoriesOfSdkProject "<TargetFrameworks Condition=\"'$(Configuration)' == 'Debug'\">net472;net8.0</TargetFrameworks>"
+    |> shouldEqual [ for framework in ["net472"; "net8.0"] -> System.IO.Path.Combine("bin", "Debug", framework) |> normalizePath ]
+
 [<TestCase("portable-net45+win8+wpa81", "Profile111")>]
 [<TestCase("Portable-Net45+Win8+WPA81", "Profile111")>]
 [<TestCase("portable-net45+win8+wpa81+wp8", "Profile259")>]
@@ -339,10 +351,19 @@ let ``should append each target framework as the SDK names it to the output path
     outputDirectoriesOfSdkProject (sprintf "<%s>%s</%s><OutputPath>build\\$(Configuration)\\</OutputPath>" property frameworks property)
     |> shouldEqual [ for framework in frameworks.Split ';' -> System.IO.Path.Combine("build", "Debug", framework.ToLowerInvariant()) |> normalizePath ]
 
+[<Test>]
+let ``should append each target framework that a netsdk project declares for the configuration to its output path`` () =
+    let properties = "<TargetFrameworks Condition=\"'$(Configuration)' == 'Debug'\">net472;net8.0</TargetFrameworks><OutputPath>build\\$(Configuration)\\</OutputPath>"
+    let folder framework = System.IO.Path.Combine("build", "Debug", framework) |> normalizePath
+    // paket pack reads the assembly of the project in the output folder of its first framework
+    (sdkProject properties).GetOutputDirectory "Debug" "" None |> shouldEqual (folder "net472")
+    outputDirectoriesOfSdkProject properties |> shouldEqual [ folder "net472"; folder "net8.0" ]
+
 // paket pack reads the assembly of a project in the output folder of its first framework
 [<TestCase("<TargetFrameworks>$(ExtraTargetFramework) ;net8.0</TargetFrameworks>", "net8.0")>]
 [<TestCase("<TargetFramework>NET472</TargetFramework>", "net472")>]
 [<TestCase("<TargetFramework></TargetFramework><TargetFrameworks>net472;net8.0</TargetFrameworks>", "net472")>]
+[<TestCase("<TargetFrameworks Condition=\"'$(Configuration)' == 'Debug'\">net472;net8.0</TargetFrameworks>", "net472")>]
 let ``should detect output path of the first target framework of a netsdk project`` (properties:string) (folder:string) =
     (sdkProject properties).GetOutputDirectory "Debug" "" None
     |> shouldEqual (System.IO.Path.Combine("bin", "Debug", folder) |> normalizePath)

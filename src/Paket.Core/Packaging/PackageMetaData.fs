@@ -225,7 +225,7 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                     InterprojectReferencesConstraint.Min
 
     let targetProfiles =
-        match project.GetTargetProfiles() with
+        match project.GetBuildTargetProfiles config platform with
         | [] -> [None]
         | x -> List.map Some x
 
@@ -271,7 +271,7 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                 for targetProfile in targetProfiles do
                     let targetDir = getTargetDir project targetProfile
                     for project in projects do
-                        let dependencyTargetProfiles = project.GetTargetProfiles()
+                        let dependencyTargetProfiles = project.GetBuildTargetProfiles config platform
                         let dependencyTargetProfile = findBestDependencyTargetProfile dependencyTargetProfiles targetProfile
                         let satelliteAssemblyName = Path.GetFileNameWithoutExtension(project.GetAssemblyName()) + ".resources.dll"
                         let projectDir = Path.GetDirectoryName(Path.GetFullPath(project.FileName))
@@ -368,7 +368,7 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                 let targetDir = getTargetDir project targetProfile
                 files |>
                 List.map (fun file ->
-                        let dependencyTargetProfiles = file.GetTargetProfiles()
+                        let dependencyTargetProfiles = file.GetBuildTargetProfiles config platform
                         let dependencyTargetProfile = findBestDependencyTargetProfile dependencyTargetProfiles targetProfile
                         (targetProfile, targetDir, file.GetOutputDirectory config platform dependencyTargetProfile, file)))
         |> List.fold (fun templatefile (targetProfile, targetDir, outputDir, file) -> addFile (toFileWithOutputDirectory file outputDir) targetDir templatefile) withDeps

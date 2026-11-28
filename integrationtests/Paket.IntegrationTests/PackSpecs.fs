@@ -925,6 +925,28 @@ let ``#3558 pack multitarget with p2p by tfm`` () =
 
     //CleanDir rootPath
 
+[<Test>]
+let ``#3799 pack the target frameworks that a project declares for the build configuration`` () =
+    let scenario = "i003799-pack-conditional-target-frameworks"
+    use __ = prepare scenario
+    let rootPath = scenarioTempPath scenario
+
+    directDotnet false "build Lib -c Release" rootPath |> ignore
+
+    let outPath = Path.Combine(rootPath, "out")
+    // Dep has no template: --include-referenced-projects puts its assembly in the package of Lib
+    directPaket (sprintf """pack "%s" --include-referenced-projects""" outPath) scenario |> ignore
+
+    let unzippedNupkgPath = Path.Combine(outPath, "Lib")
+    ZipFile.ExtractToDirectory(Path.Combine(outPath, "Lib.1.0.0.nupkg"), unzippedNupkgPath)
+    Directory.GetDirectories(Path.Combine(unzippedNupkgPath, "lib"))
+    |> Array.map Path.GetFileName
+    |> Array.sort
+    |> shouldEqual [| "net45"; "net47"; "netstandard2.0" |]
+    for framework in ["net45"; "net47"; "netstandard2.0"] do
+        Path.Combine(unzippedNupkgPath, "lib", framework, "Lib.dll") |> checkFileExists
+        Path.Combine(unzippedNupkgPath, "lib", framework, "Dep.dll") |> checkFileExists
+
 
 [<Test>]
 let ``#3707 allows repositoryUrl``() =

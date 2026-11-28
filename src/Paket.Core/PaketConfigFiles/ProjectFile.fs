@@ -1061,11 +1061,15 @@ module ProjectFile =
     let getTargetFrameworkVersion (project:ProjectFile) = getProperty "TargetFrameworkVersion" project
     let getTargetFramework (project:ProjectFile) = getProperty "TargetFramework" project
     let getTargetFrameworks (project:ProjectFile) = getProperty "TargetFrameworks" project
-    let getTargetFrameworksParsed (project:ProjectFile) =
-        // without the blank entries that a property defined outside of the project file leaves
-        getTargetFrameworks project
+
+    /// The frameworks of a TargetFrameworks property, without the blank entries that a property
+    /// defined outside of the project file leaves
+    let private parseTargetFrameworks (frameworks:string option) =
+        frameworks
         |> Option.map (fun x -> x.Split(';', StringSplitOptions.TrimEntries ||| StringSplitOptions.RemoveEmptyEntries) |> List.ofArray)
         |> Option.defaultValue []
+
+    let getTargetFrameworksParsed (project:ProjectFile) = getTargetFrameworks project |> parseTargetFrameworks
 
     let getToolsVersion (project:ProjectFile) =
         let adjustIfWeHaveSDK v =
@@ -1108,28 +1112,24 @@ module ProjectFile =
             | None | Some (Unsupported _) -> None
             | Some framework -> Some (TargetProfile.SinglePlatform framework)
 
-    /// The target profiles that the project file declares itself. Paket doesn't read the files that
-    /// it imports, so this is empty when the framework comes from one of them, as from
-    /// Directory.Build.props, or when the file declares no framework that Paket recognizes.
-    let getDeclaredTargetProfiles (project:ProjectFile) =
+    /// The target profiles that the project file declares, read from the properties that property
+    /// gives, with the frameworks of an SDK project that sdkFrameworks takes from them.
+    let private getDeclaredTargetProfilesOf (property:string -> string option) (sdkFrameworks:unit -> string list) (project:ProjectFile) =
         let fallback () =
             let prefix() =
-                match getTargetFrameworkIdentifier project with
+                match property "TargetFrameworkIdentifier" with
                 | None -> "net"
                 | Some x -> x
 
             let frameworks =
-                match getTargetFrameworkVersion project with
-                | None ->
-                    let xs = getTargetFrameworksParsed project
-                    (getTargetFramework project |> Option.toList) @ xs
-
+                match property "TargetFrameworkVersion" with
+                | None -> sdkFrameworks ()
                 | Some x -> [prefix() + (x.Replace("v",""))]
 
             frameworks |> List.choose tryParseDeclaredTargetProfile
 
 
-        match getTargetFrameworkProfile project with
+        match property "TargetFrameworkProfile" with
         | Some profile when profile = "Unity Web v3.5" ->
             [TargetProfile.SinglePlatform (DotNetUnity DotNetUnityVersion.V3_5_Web)]
         | Some profile when profile = "Unity Micro v3.5" ->
@@ -1146,10 +1146,46 @@ module ProjectFile =
                 fallback()
         | _ -> fallback()
 
+    /// The target profiles that the project file declares itself. Paket doesn't read the files that
+    /// it imports, so this is empty when the framework comes from one of them, as from
+    /// Directory.Build.props, or when the file declares no framework that Paket recognizes.
+    let getDeclaredTargetProfiles (project:ProjectFile) =
+        getDeclaredTargetProfilesOf
+            (fun propertyName -> getProperty propertyName project)
+            (fun () -> (getTargetFramework project |> Option.toList) @ getTargetFrameworksParsed project)
+            project
+
     /// The target profiles of the project: the ones that the project file declares, or net40 when
     /// it declares none (see getDeclaredTargetProfiles).
     let getTargetProfiles (project:ProjectFile) =
         match getDeclaredTargetProfiles project with
+        | [] -> [TargetProfile.SinglePlatform (DotNetFramework FrameworkVersion.V4)]
+        | profiles -> profiles
+
+    /// The frameworks that a build of an SDK project compiles, from the properties that property
+    /// gives: the SDK compiles only TargetFramework when it is set, even next to TargetFrameworks,
+    /// and an empty TargetFramework, as to clear the one of Directory.Build.props, leaves the
+    /// frameworks to TargetFrameworks.
+    let private getBuildFrameworks (property:string -> string option) =
+        match property "TargetFramework" with
+        | Some x when not (String.IsNullOrWhiteSpace x) -> [x]
+        | _ -> property "TargetFrameworks" |> parseTargetFrameworks
+
+    /// A property of the project file for a build in the given configuration and platform: the
+    /// project file can set it under a condition on them, as '$(Configuration)' == 'Release'. An
+    /// empty platform stays empty, while the SDK sets AnyCPU before it reads the project file: a
+    /// condition on '$(Platform)' == 'AnyCPU' doesn't hold then.
+    let private getBuildProperty buildConfiguration buildPlatform (project:ProjectFile) propertyName =
+        let buildProperties = Map.ofList [ "Configuration", buildConfiguration; "Platform", buildPlatform ]
+        getPropertyWithDefaults propertyName buildProperties project
+
+    /// The target profiles that a build of the project compiles in the given configuration and
+    /// platform: the ones that the project file declares for them, without the frameworks of
+    /// TargetFrameworks when TargetFramework is set (see getBuildFrameworks), or net40 when it
+    /// declares none, as getTargetProfiles.
+    let getBuildTargetProfiles buildConfiguration buildPlatform (project:ProjectFile) =
+        let property = getBuildProperty buildConfiguration buildPlatform project
+        match getDeclaredTargetProfilesOf property (fun () -> getBuildFrameworks property) project with
         | [] -> [TargetProfile.SinglePlatform (DotNetFramework FrameworkVersion.V4)]
         | profiles -> profiles
 
@@ -1640,12 +1676,7 @@ module ProjectFile =
 
     let getOutputDirectory buildConfiguration buildPlatform (targetProfile : TargetProfile option) (project:ProjectFile) =
         let targetFramework =
-            let frameworks =
-                match getTargetFramework project with
-                // an empty TargetFramework, as to clear the one of Directory.Build.props, leaves the
-                // frameworks to TargetFrameworks, as in the SDK
-                | Some x when not (String.IsNullOrWhiteSpace x) -> [x]
-                | _ -> getTargetFrameworksParsed project
+            let frameworks = getBuildFrameworks (getBuildProperty buildConfiguration buildPlatform project)
             let framework =
                 match targetProfile with
                 | Some targetProfile ->
@@ -1836,6 +1867,8 @@ type ProjectFile with
     member this.GetTargetFrameworkProfile () = ProjectFile.getTargetFrameworkProfile this
 
     member this.GetTargetProfiles() =  ProjectFile.getTargetProfiles this
+
+    member this.GetBuildTargetProfiles buildConfiguration buildPlatform =  ProjectFile.getBuildTargetProfiles buildConfiguration buildPlatform this
 
     member this.GetDeclaredTargetProfiles() =  ProjectFile.getDeclaredTargetProfiles this
 
