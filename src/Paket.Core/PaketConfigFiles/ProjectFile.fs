@@ -1162,6 +1162,24 @@ module ProjectFile =
         | [] -> [TargetProfile.SinglePlatform (DotNetFramework FrameworkVersion.V4)]
         | profiles -> profiles
 
+    /// The frameworks that a build of an SDK project compiles, from the properties that property
+    /// gives: the SDK compiles only TargetFramework when it is set, even next to TargetFrameworks,
+    /// and an empty TargetFramework, as to clear the one of Directory.Build.props, leaves the
+    /// frameworks to TargetFrameworks.
+    let private getBuildFrameworks (property:string -> string option) =
+        match property "TargetFramework" with
+        | Some x when not (String.IsNullOrWhiteSpace x) -> [x]
+        | _ -> property "TargetFrameworks" |> parseTargetFrameworks
+
+    /// The target profiles that a build of the project compiles: the ones that the project file
+    /// declares, without the frameworks of TargetFrameworks when TargetFramework is set (see
+    /// getBuildFrameworks), or net40 when it declares none, as getTargetProfiles.
+    let getBuildTargetProfiles (project:ProjectFile) =
+        let property propertyName = getProperty propertyName project
+        match getDeclaredTargetProfilesOf property (fun () -> getBuildFrameworks property) project with
+        | [] -> [TargetProfile.SinglePlatform (DotNetFramework FrameworkVersion.V4)]
+        | profiles -> profiles
+
     let updateReferences
             (completeModel: Map<GroupName*PackageName,_*InstallModel>)
             (directPackages : Map<GroupName*PackageName,_*InstallSettings>)
@@ -1649,12 +1667,7 @@ module ProjectFile =
 
     let getOutputDirectory buildConfiguration buildPlatform (targetProfile : TargetProfile option) (project:ProjectFile) =
         let targetFramework =
-            let frameworks =
-                match getTargetFramework project with
-                // an empty TargetFramework, as to clear the one of Directory.Build.props, leaves the
-                // frameworks to TargetFrameworks, as in the SDK
-                | Some x when not (String.IsNullOrWhiteSpace x) -> [x]
-                | _ -> getTargetFrameworksParsed project
+            let frameworks = getBuildFrameworks (fun propertyName -> getProperty propertyName project)
             let framework =
                 match targetProfile with
                 | Some targetProfile ->
@@ -1845,6 +1858,8 @@ type ProjectFile with
     member this.GetTargetFrameworkProfile () = ProjectFile.getTargetFrameworkProfile this
 
     member this.GetTargetProfiles() =  ProjectFile.getTargetProfiles this
+
+    member this.GetBuildTargetProfiles() =  ProjectFile.getBuildTargetProfiles this
 
     member this.GetDeclaredTargetProfiles() =  ProjectFile.getDeclaredTargetProfiles this
 

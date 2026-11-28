@@ -1,5 +1,7 @@
 #### Unreleased
 
+* fix: `paket pack` packs only the framework of `TargetFramework` when a project sets it next to `TargetFrameworks`, as the SDK builds only that one: it also took the frameworks of `TargetFrameworks`, and failed with "Unable to find Release output path node" when the project sets no `OutputPath`
+
 #### 12.0.1-alpha001 - 2026-11-28
 
 * fix: `paket install` and `paket update` add `<AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>` to a project only when they write binding redirects to its `app.config` or `web.config`, and only when the project doesn't set the property: an `AutoGenerateBindingRedirects` of `false` stays `false`. They used to set it to `true` in every project with such a file, also when no redirect was written, as with `redirects: off`, and saved those project files (#4158, #4139)

@@ -305,9 +305,10 @@ let private sdkProject (properties:string) =
 </Project>""" properties
     ProjectFile.LoadFromString("Project.csproj", content)
 
+// paket pack looks for the output folder of each target profile of a build of the project
 let private outputDirectoriesOfSdkProject (properties:string) =
     let projectFile = sdkProject properties
-    projectFile.GetTargetProfiles()
+    projectFile.GetBuildTargetProfiles()
     |> List.map (fun profile -> projectFile.GetOutputDirectory "Debug" "" (Some profile))
 
 [<TestCase("TargetFramework", "net8.0-windows")>]
@@ -324,6 +325,12 @@ let ``should detect output path of each target framework of a netsdk project as 
 let ``should detect output path of each target framework of a netsdk project that clears TargetFramework`` (targetFramework:string) =
     outputDirectoriesOfSdkProject (sprintf "<TargetFramework>%s</TargetFramework><TargetFrameworks>net472;net8.0</TargetFrameworks>" targetFramework)
     |> shouldEqual [ for framework in ["net472"; "net8.0"] -> System.IO.Path.Combine("bin", "Debug", framework) |> normalizePath ]
+
+[<Test>]
+let ``should detect output path of the target framework of a netsdk project that sets it next to TargetFrameworks`` () =
+    // the SDK only builds TargetFramework
+    outputDirectoriesOfSdkProject "<TargetFramework>netstandard2.0</TargetFramework><TargetFrameworks>netstandard2.0;net45</TargetFrameworks>"
+    |> shouldEqual [ System.IO.Path.Combine("bin", "Debug", "netstandard2.0") |> normalizePath ]
 
 [<TestCase("portable-net45+win8+wpa81", "Profile111")>]
 [<TestCase("Portable-Net45+Win8+WPA81", "Profile111")>]

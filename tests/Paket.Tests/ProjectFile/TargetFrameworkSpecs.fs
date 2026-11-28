@@ -78,3 +78,10 @@ let ``ignores an empty entry of TargetFrameworks`` () =
 let ``declares the target profile of the framework in the project file`` () =
     let p = sdkProject "<TargetFramework>net48</TargetFramework>"
     p.GetDeclaredTargetProfiles() |> shouldEqual [TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_8)]
+
+[<TestCase("<TargetFramework>netstandard2.0</TargetFramework><TargetFrameworks>netstandard2.0;net45</TargetFrameworks>", "netstandard2.0")>]
+[<TestCase("<TargetFramework></TargetFramework><TargetFrameworks>net472;net8.0</TargetFrameworks>", "net472;net8.0")>]
+[<TestCase("<TargetFrameworks>net472;net8.0</TargetFrameworks>", "net472;net8.0")>]
+let ``a build compiles TargetFramework when it is set, else TargetFrameworks`` (properties:string) (frameworks:string) =
+    // as the SDK, unlike the declared target profiles
+    (sdkProject properties).GetBuildTargetProfiles() |> List.map string |> shouldEqual (List.ofArray (frameworks.Split ';'))
