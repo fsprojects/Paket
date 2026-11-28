@@ -1061,11 +1061,15 @@ module ProjectFile =
     let getTargetFrameworkVersion (project:ProjectFile) = getProperty "TargetFrameworkVersion" project
     let getTargetFramework (project:ProjectFile) = getProperty "TargetFramework" project
     let getTargetFrameworks (project:ProjectFile) = getProperty "TargetFrameworks" project
-    let getTargetFrameworksParsed (project:ProjectFile) =
-        // without the blank entries that a property defined outside of the project file leaves
-        getTargetFrameworks project
+
+    /// The frameworks of a TargetFrameworks property, without the blank entries that a property
+    /// defined outside of the project file leaves
+    let private parseTargetFrameworks (frameworks:string option) =
+        frameworks
         |> Option.map (fun x -> x.Split(';', StringSplitOptions.TrimEntries ||| StringSplitOptions.RemoveEmptyEntries) |> List.ofArray)
         |> Option.defaultValue []
+
+    let getTargetFrameworksParsed (project:ProjectFile) = getTargetFrameworks project |> parseTargetFrameworks
 
     let getToolsVersion (project:ProjectFile) =
         let adjustIfWeHaveSDK v =
@@ -1108,28 +1112,24 @@ module ProjectFile =
             | None | Some (Unsupported _) -> None
             | Some framework -> Some (TargetProfile.SinglePlatform framework)
 
-    /// The target profiles that the project file declares itself. Paket doesn't read the files that
-    /// it imports, so this is empty when the framework comes from one of them, as from
-    /// Directory.Build.props, or when the file declares no framework that Paket recognizes.
-    let getDeclaredTargetProfiles (project:ProjectFile) =
+    /// The target profiles that the project file declares, read from the properties that property
+    /// gives, with the frameworks of an SDK project that sdkFrameworks takes from them.
+    let private getDeclaredTargetProfilesOf (property:string -> string option) (sdkFrameworks:unit -> string list) (project:ProjectFile) =
         let fallback () =
             let prefix() =
-                match getTargetFrameworkIdentifier project with
+                match property "TargetFrameworkIdentifier" with
                 | None -> "net"
                 | Some x -> x
 
             let frameworks =
-                match getTargetFrameworkVersion project with
-                | None ->
-                    let xs = getTargetFrameworksParsed project
-                    (getTargetFramework project |> Option.toList) @ xs
-
+                match property "TargetFrameworkVersion" with
+                | None -> sdkFrameworks ()
                 | Some x -> [prefix() + (x.Replace("v",""))]
 
             frameworks |> List.choose tryParseDeclaredTargetProfile
 
 
-        match getTargetFrameworkProfile project with
+        match property "TargetFrameworkProfile" with
         | Some profile when profile = "Unity Web v3.5" ->
             [TargetProfile.SinglePlatform (DotNetUnity DotNetUnityVersion.V3_5_Web)]
         | Some profile when profile = "Unity Micro v3.5" ->
@@ -1145,6 +1145,15 @@ module ProjectFile =
                 traceWarnfn "Could not detect TargetFrameworkProfile '%s' in '%s' via 'FindPortableProfile', using fallback" profile project.FileName
                 fallback()
         | _ -> fallback()
+
+    /// The target profiles that the project file declares itself. Paket doesn't read the files that
+    /// it imports, so this is empty when the framework comes from one of them, as from
+    /// Directory.Build.props, or when the file declares no framework that Paket recognizes.
+    let getDeclaredTargetProfiles (project:ProjectFile) =
+        getDeclaredTargetProfilesOf
+            (fun propertyName -> getProperty propertyName project)
+            (fun () -> (getTargetFramework project |> Option.toList) @ getTargetFrameworksParsed project)
+            project
 
     /// The target profiles of the project: the ones that the project file declares, or net40 when
     /// it declares none (see getDeclaredTargetProfiles).
