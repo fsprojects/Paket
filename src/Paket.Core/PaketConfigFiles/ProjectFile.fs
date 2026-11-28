@@ -1171,11 +1171,20 @@ module ProjectFile =
         | Some x when not (String.IsNullOrWhiteSpace x) -> [x]
         | _ -> property "TargetFrameworks" |> parseTargetFrameworks
 
-    /// The target profiles that a build of the project compiles: the ones that the project file
-    /// declares, without the frameworks of TargetFrameworks when TargetFramework is set (see
-    /// getBuildFrameworks), or net40 when it declares none, as getTargetProfiles.
-    let getBuildTargetProfiles (project:ProjectFile) =
-        let property propertyName = getProperty propertyName project
+    /// A property of the project file for a build in the given configuration and platform: the
+    /// project file can set it under a condition on them, as '$(Configuration)' == 'Release'. An
+    /// empty platform stays empty, while the SDK sets AnyCPU before it reads the project file: a
+    /// condition on '$(Platform)' == 'AnyCPU' doesn't hold then.
+    let private getBuildProperty buildConfiguration buildPlatform (project:ProjectFile) propertyName =
+        let buildProperties = Map.ofList [ "Configuration", buildConfiguration; "Platform", buildPlatform ]
+        getPropertyWithDefaults propertyName buildProperties project
+
+    /// The target profiles that a build of the project compiles in the given configuration and
+    /// platform: the ones that the project file declares for them, without the frameworks of
+    /// TargetFrameworks when TargetFramework is set (see getBuildFrameworks), or net40 when it
+    /// declares none, as getTargetProfiles.
+    let getBuildTargetProfiles buildConfiguration buildPlatform (project:ProjectFile) =
+        let property = getBuildProperty buildConfiguration buildPlatform project
         match getDeclaredTargetProfilesOf property (fun () -> getBuildFrameworks property) project with
         | [] -> [TargetProfile.SinglePlatform (DotNetFramework FrameworkVersion.V4)]
         | profiles -> profiles
@@ -1667,7 +1676,7 @@ module ProjectFile =
 
     let getOutputDirectory buildConfiguration buildPlatform (targetProfile : TargetProfile option) (project:ProjectFile) =
         let targetFramework =
-            let frameworks = getBuildFrameworks (fun propertyName -> getProperty propertyName project)
+            let frameworks = getBuildFrameworks (getBuildProperty buildConfiguration buildPlatform project)
             let framework =
                 match targetProfile with
                 | Some targetProfile ->
@@ -1859,7 +1868,7 @@ type ProjectFile with
 
     member this.GetTargetProfiles() =  ProjectFile.getTargetProfiles this
 
-    member this.GetBuildTargetProfiles() =  ProjectFile.getBuildTargetProfiles this
+    member this.GetBuildTargetProfiles buildConfiguration buildPlatform =  ProjectFile.getBuildTargetProfiles buildConfiguration buildPlatform this
 
     member this.GetDeclaredTargetProfiles() =  ProjectFile.getDeclaredTargetProfiles this
 

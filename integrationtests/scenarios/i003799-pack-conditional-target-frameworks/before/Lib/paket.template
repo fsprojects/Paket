@@ -1,0 +1,6 @@
+type project
+id Lib
+version 1.0.0
+authors Paket team
+description
+    Declares its target frameworks for the configuration
