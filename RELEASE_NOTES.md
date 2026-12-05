@@ -2,6 +2,7 @@
 
 * fix: `paket pack` packs only the framework of `TargetFramework` when a project sets it next to `TargetFrameworks`, as the SDK builds only that one: it also took the frameworks of `TargetFrameworks`, and failed with "Unable to find Release output path node" when the project sets no `OutputPath`
 * fix: `paket pack` takes the frameworks that a project declares for the build configuration, as in a `PropertyGroup` with `Condition=" '$(Configuration)' == 'Release' "`, and for the platform of `--build-platform`: it read the project file without the configuration and platform set. When the project declares its frameworks only under such a condition, pack failed with "Unable to find Release output path node", or with "Could not find file" for the assembly of the project when it sets an `OutputPath`; otherwise, pack took the frameworks that the project declares without a condition. Without `--build-platform`, the platform stays empty, where the SDK takes `AnyCPU`: a condition such as `'$(Configuration)|$(Platform)' == 'Release|AnyCPU'` needs `--build-platform AnyCPU` - https://github.com/fsprojects/Paket/issues/3799
+* fix: `paket find-packages` reads only the `.nupkg` files of a local feed. In a feed with a folder per package and version, as `dotnet nuget push` writes it, it also took the other files whose name has the search text, and could take the `.nupkg.sha512` file next to a `.nupkg` for the package, which failed with "End of Central Directory record could not be found"
 
 #### 12.0.1-alpha001 - 2026-11-28
 

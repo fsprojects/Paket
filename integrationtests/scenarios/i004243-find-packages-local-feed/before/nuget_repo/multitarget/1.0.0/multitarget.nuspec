@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
+    <metadata>
+        <id>MultiTarget</id>
+        <version>1.0.0</version>
+        <title>Multitarget</title>
+        <authors>someone</authors>
+        <requireLicenseAcceptance>false</requireLicenseAcceptance>
+        <description>Adds properties and targets to a project for targeting multiple .Net frameworks on build</description>
+        <summary>Adds properties and targets to a project for targeting multiple .Net frameworks on build</summary>
+        <releaseNotes>Initial test</releaseNotes>
+    </metadata>
+</package>
