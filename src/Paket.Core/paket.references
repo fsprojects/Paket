@@ -1,7 +1,7 @@
 Newtonsoft.Json
 FSharp.Core
 Mono.Cecil
-Chessie
+FsToolkit.ErrorHandling
 System.Security.Cryptography.ProtectedData
 System.Net.Http.WinHttpHandler
 Nuget.Packaging

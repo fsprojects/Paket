@@ -2,7 +2,6 @@
 
 open System.IO
 open Paket
-open Chessie.ErrorHandling
 open FsUnit
 open NUnit.Framework
 open Paket.TestHelpers
@@ -105,7 +104,7 @@ description A short description
 [<TestCase(Invalid3)>]
 let ``Invalid file input recognised as invalid`` (fileContent : string) =
     TemplateFile.Parse("file1.template", LockFile.Parse("",[||]), None, Map.empty, strToStream fileContent)
-    |> failed
+    |> Result.isError
     |> shouldEqual true
 
 [<Literal>]
@@ -185,7 +184,7 @@ description
 [<TestCase(FullTest)>]
 let ``Valid file input recognised as valid`` (fileContent : string) =
    TemplateFile.Parse("file1.template", LockFile.Parse("",[||]), None, Map.empty, strToStream fileContent)
-    |> failed
+    |> Result.isError
     |> shouldEqual false
 
 [<TestCase(FullTest)>]

@@ -2,7 +2,6 @@
 module Paket.InstallProcess
 
 open Paket
-open Chessie.ErrorHandling
 open Paket.Domain
 open Paket.Logging
 open Paket.BindingRedirects
@@ -661,5 +660,5 @@ let InstallIntoProjects(options : InstallerOptions, forceTouch, dependenciesFile
 let Install(options : InstallerOptions, forceTouch, dependenciesFile, lockFile : LockFile, updatedGroups, touchedPackages) =
     let root = FileInfo(lockFile.FileName).Directory.FullName
 
-    let projects = RestoreProcess.findAllReferencesFiles root |> returnOrFail
+    let projects = RestoreProcess.findAllReferencesFiles root |> returnOrFailMany
     InstallIntoProjects(options, forceTouch, dependenciesFile, lockFile, projects, updatedGroups,touchedPackages)
