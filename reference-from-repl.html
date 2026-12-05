@@ -300,9 +300,9 @@ is built on. It targets net10.0, so the script needs the F# Interactive of the
   member AddGithub: groupName: string option * repository: string * file: string -&gt; unit + 2 overloads
   member AddToProject: groupName: string option * package: string * version: string * force: bool * withBindingRedirects: bool * cleanBindingRedirects: bool * createNewBindingFiles: bool * projectName: string * installAfter: bool * semVerUpdateMode: SemVerUpdateMode * touchAffectedRefs: bool -&gt; unit + 2 overloads
   member AddToken: source: string * token: string -&gt; unit
-  member DownloadLatestBootstrapper: unit -&gt; unit
   member FindOutdated: strict: bool * force: bool * includePrereleases: bool * groupName: Option&lt;string&gt; -&gt; (string * string * SemVerInfo) list
   member FindProjectsFor: group: string * package: string -&gt; ProjectFile list
+  member FindReferencesFor: package: string -&gt; string list + 1 overload
   ...<br /><em>&lt;summary&gt;
  Paket API which is optimized for F# Interactive use.
 &lt;/summary&gt;</em><br /><br />--------------------<br />new: dependenciesFileName: string -&gt; Dependencies</div>

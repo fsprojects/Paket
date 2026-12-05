@@ -252,10 +252,10 @@ the repository, it is advised to create an alias and always run Paket from the
 repository root.</p>
 <p>Somewhere in your <code>~/.bashrc</code>:</p>
 <table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh">alias paket='dotnet paket'
-
-# Complete the paket alias using the _paket function.
-complete -F _paket paket
 </code></pre></td></tr></table>
+<p>The completion script completes the alias as it completes <code>paket</code>. Don't add a
+<code>complete -F _paket paket</code> of your own: it would replace the one of the script,
+which falls back to file names.</p>
 
         
     </div>

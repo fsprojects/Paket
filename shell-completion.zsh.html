@@ -245,32 +245,45 @@ the repository, it is advised to create an alias and always run Paket from the
 repository root.</p>
 <p>Somewhere in your <code>~/.zshrc</code>:</p>
 <table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh">alias paket='dotnet paket'
+setopt completealiases
 </code></pre></td></tr></table>
-<p>Also ensure that zsh
-<a href="http://zsh.sourceforge.net/Doc/Release/Options.html#index-COMPLETEALIASES">completes aliases based on the expanded alias contents</a>.</p>
-<table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh">unsetopt completealiases
-</code></pre></td></tr></table>
-<p>If you don't like alias completion, define that the <code>paket</code> alias should be
-completed using the <code>_paket</code> function defined in the <code>_paket</code> file.</p>
-<table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh">setopt completealiases
-compdef _paket paket
+<p>With
+<a href="http://zsh.sourceforge.net/Doc/Release/Options.html#index-COMPLETEALIASES"><code>completealiases</code></a>,
+zsh completes the alias as a command of its own, which the <code>_paket</code> function
+completes as <code>paket</code>. Otherwise zsh completes the arguments of <code>dotnet</code>. The
+option applies to all aliases: one that relies on the completion of its
+command, such as <code>alias g=git</code>, then needs <code>compdef g=git</code> after <code>compinit</code>.
+Instead of the alias and the option, a function gets the completion of <code>paket</code>:</p>
+<table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh">paket() { dotnet paket "$@" }
 </code></pre></td></tr></table>
 <h2><a name="Configuration" class="anchor" href="#Configuration">Configuration</a></h2>
 <p>You can configure some aspects of Paket completion. Add these to your
 <code>~/.zshrc</code>.</p>
 <h3><a name="Define-where-to-look-for" class="anchor" href="#Define-where-to-look-for">Define where to look for <code>paket</code></a></h3>
 <p>Depending on what should be completed the Paket executable will be run by the
-completion script. The completion script searches for Paket installed with
-<code>dotnet tool install paket --tool-path .paket</code> first, then for a local tool of
-<code>./.config/dotnet-tools.json</code> (run with <code>dotnet paket</code>), then for a global tool
-(i.e. <code>paket</code> in the <code>$PATH</code>).</p>
-<p>To override the list of possible locations for Paket installed with
-<code>--tool-path</code>, define the following <code>paket-executable</code> style. The list of values
-will be searched as defined.</p>
-<table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh"># This is the default.
-zstyle ':completion::complete:paket:*' paket-executable './.paket/paket'
-# Useful for Paket developers: Prefer the locally built version in bin over the one in .paket.
-zstyle ':completion::complete:paket:*' paket-executable './bin/net10.0/paket' './.paket/paket'
+completion script. The completion script runs a local tool when a tool
+manifest declares Paket, else a global tool (i.e. <code>paket</code> in the <code>$PATH</code>). As
+dotnet, it reads the closest <code>.config/dotnet-tools.json</code> or <code>dotnet-tools.json</code>
+from the current directory up that declares Paket, and doesn't look above an
+<code>"isRoot"</code> one.</p>
+<p>Completing in a repository shouldn't run one of its files. So the script runs
+the <code>paket.dll</code> of the local tool restored in <code>$NUGET_PACKAGES</code> or
+<code>~/.nuget/packages</code>, with <code>dotnet</code>, instead of <code>dotnet paket</code>, which reads the
+<code>global.json</code> of the repository: its <code>sdk.paths</code> can point dotnet at an SDK of
+the repository. It reads no <code>NuGet.config</code>, so that the repository can't
+choose the <code>paket.dll</code>: if yours sets <code>globalPackagesFolder</code>, export
+<code>NUGET_PACKAGES</code> with that folder. When the local tool isn't restored there, it
+runs the global tool.</p>
+<p>For the same reason, it doesn't run a Paket of the current directory, such as
+one installed with <code>dotnet tool install paket --tool-path .paket</code>, unless the
+following <code>paket-executable</code> style lists it. The list of values will be
+searched as defined, before the local tool and the global tool. A relative path
+runs that file in every directory you complete in, the repositories you don't
+trust included.</p>
+<table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh"># Run Paket installed with --tool-path .paket or --tool-path . first.
+zstyle ':completion::complete:paket:*' paket-executable './.paket/paket' './paket'
+# Or, useful for Paket developers: Prefer the locally built version in bin over the local tool.
+zstyle ':completion::complete:paket:*' paket-executable './bin/net10.0/paket'
 </code></pre></td></tr></table>
 <h3><a name="Enable-infix-matching-for-package-IDs" class="anchor" href="#Enable-infix-matching-for-package-IDs">Enable infix matching for package IDs</a></h3>
 <p>By default <code>paket find-packages</code> will match infixes, which is not the default
@@ -347,6 +360,27 @@ zstyle ':completion::complete:paket:show-groups:' disable-completion yes
 # Used by e.g. paket why:
 zstyle ':completion::complete:paket:show-installed-packages:' disable-completion yes
 </code></pre></td></tr></table>
+<h3><a name="Sources-of-the-package-IDs-and-versions" class="anchor" href="#Sources-of-the-package-IDs-and-versions">Sources of the package IDs and versions</a></h3>
+<p>To complete package IDs and versions, the completion script runs
+<code>paket find-packages</code> and <code>paket find-package-versions</code> against
+<code>https://www.nuget.org/api/v2</code>, and not against the sources of
+<code>paket.dependencies</code>: their credentials can name environment variables, whose
+values Paket sends to those sources, so that a repository would get them on a
+key press. To query other sources, list them. Paket doesn't send them the
+credentials stored with <code>paket config add-credentials</code>, and through <code>--source</code>,
+<code>paket find-package-versions</code> only reads NuGet v2 feeds: a v3 URL, ending with
+<code>index.json</code>, gives no versions.</p>
+<p>Unlike the <code>sources</code> style below, which only lists the URLs offered after
+<code>--source</code> and <code>--url</code>, this style sets the feeds that are queried. Here
+<code>find-packages</code> and <code>find-package-versions</code> name the queries, whatever command
+you complete, as for <code>disable-completion</code>.</p>
+<table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh">zstyle ':completion::complete:paket:*' package-sources \
+  'https://www.nuget.org/api/v2' \
+  'https://example.com/feed/v2'
+# Only for the versions.
+zstyle ':completion::complete:paket:find-package-versions:' package-sources \
+  'https://example.com/feed/v2'
+</code></pre></td></tr></table>
 <h3><a name="Custom-feed-URLs-for-and-argument" class="anchor" href="#Custom-feed-URLs-for-and-argument">Custom feed URLs for <code>--source</code> and <code>paket push --url</code> argument</a></h3>
 <table class="pre"><tr><td class="snippet"><pre class="fssnip"><code lang="sh">zstyle ':completion::complete:paket:*' sources 'http://one.example.com/feed/v2'
 zstyle ':completion::complete:paket:*' sources \
@@ -409,6 +443,11 @@ zstyle ':completion::complete:paket:push:*' sources \
   <li class="level-3">
     <a href="#Disable-running-Paket-to-get-packages-versions-etc-as-completion-arguments">
       Disable running Paket to get packages, versions etc. as completion arguments
+    </a>
+  </li>
+  <li class="level-3">
+    <a href="#Sources-of-the-package-IDs-and-versions">
+      Sources of the package IDs and versions
     </a>
   </li>
 </ul>

@@ -212,20 +212,89 @@
 <ul>
 <li>
 the local tool of the first <code>.config/dotnet-tools.json</code> or <code>dotnet-tools.json</code>
-up from the script that has Paket, without looking above an <code>isRoot</code> one (run
-<code>dotnet tool restore</code> first),
+up from the script that has Paket, without looking above an <code>isRoot</code> one, nor,
+as dotnet, at the root of a drive on Windows unless <code>DOTNET_TOOLS_ALLOW_MANIFEST_IN_ROOT</code>
+is <code>true</code> or <code>1</code>, and elsewhere when it is set to another value (run
+<code>dotnet tool restore</code> first, in the folder that has <code>.config/dotnet-tools.json</code>
+or <code>dotnet-tools.json</code>),
 </li>
 <li>
 Paket installed with <code>dotnet tool install paket --tool-path</code>, in the folder
-hierarchy containing the script, directly or in a <code>.paket</code> folder; it is
-skipped with a warning when such a manifest declares Paket,
+hierarchy containing the script, directly or in a <code>.paket</code> folder, but at the
+root of a drive only where a manifest is read there; it is skipped with a
+warning when such a manifest declares Paket,
 </li>
 <li>a global tool, in <code>~/.dotnet/tools</code> or <code>~/.paket</code>,</li>
-<li>
-the most recent Paket .NET tool restored in the NuGet packages folder
-(<code>~/.nuget/packages/paket</code>).
-</li>
+<li>the most recent Paket .NET tool restored in the NuGet packages folder.</li>
 </ul>
+<p>As dotnet, it doesn't look for a local tool in or above a tool manifest that isn't
+JSON, which allows no comment or trailing comma, that isn't a JSON object, that has
+no <code>isRoot</code> set to <code>true</code> or <code>false</code>, whose <code>tools</code> isn't an object, or whose Paket
+tool has no version or one that NuGet refuses. It warns and runs the Paket that it
+runs without a manifest that declares Paket, which may be another version, and fails
+with the reason only when it finds none. As when the local tool isn't restored, the
+error of that Paket repeats the reason, and its result isn't kept. It doesn't check
+the rest: it still reads a manifest that dotnet refuses for the <code>version</code> of the
+manifest, for another tool, or for the <code>commands</code> of the Paket tool or a <code>rollForward</code>
+that isn't <code>true</code> or <code>false</code>, which it takes as <code>false</code>.</p>
+<p>When the local tool isn't restored, a Paket installed with <code>--tool-path</code> is still
+skipped: <code>#r "paket:"</code> warns and runs a global tool instead, or else the most recent
+Paket .NET tool restored, either of which may be a version other than the one in the
+manifest. When it finds neither, it fails and asks to run <code>dotnet tool restore</code>.
+When the Paket that runs instead fails, the error of <code>#r "paket:"</code> ends by repeating
+that the local tool isn't restored. When it succeeds, its result isn't kept: the
+next run of the script runs Paket again, with the local tool once it is restored,
+which installs the package versions written in <code>paket.lock</code> by the Paket that ran
+instead, as <code>paket install</code> does.</p>
+<p>The local tool is the <code>paket.dll</code> that <code>dotnet tool restore</code> recorded for its
+version in <code>~/.dotnet/toolResolverCache</code>, or under <code>DOTNET_CLI_HOME</code> when it is set,
+which is the one that <code>dotnet tool run</code> runs. When none is recorded, or that
+<code>paket.dll</code> is gone, the local tool is looked for in the NuGet packages folder, and
+then in <code>~/.nuget/packages</code>. The most recent Paket .NET tool is the most recent one
+of these two folders.</p>
+<p>The NuGet packages folder is <code>NUGET_PACKAGES</code> when it is set, without running
+<code>dotnet</code>; a relative path, which NuGet refuses, is left out. When it isn't set,
+<code>#r "paket:"</code> runs <code>dotnet nuget locals global-packages --list</code>, which gives the
+<code>globalPackagesFolder</code> of the <code>nuget.config</code> files, or else <code>~/.nuget/packages</code>. It
+runs it in the folder that has <code>.config/dotnet-tools.json</code> or <code>dotnet-tools.json</code>
+for the local tool, as <code>dotnet tool restore</code> restores the tool there when run in
+that folder, and in the folder of the script for the most recent Paket .NET tool.
+It runs it with the first <code>dotnet</code> that has an SDK, looked for in the folders listed
+below. When no <code>dotnet</code> has an SDK, or when the command fails, as with a
+<code>global.json</code> that asks for an SDK that isn't installed, or gives no folder, only
+<code>~/.nuget/packages</code> is looked at. A <code>dotnet</code> that doesn't exit within 30 seconds is
+stopped, and the folder that it gave until then, if any, is taken. Each time the
+script resolves its packages, the command runs at most once in each folder, and in
+no other folder after a <code>dotnet</code> that didn't exit within 30 seconds: an SDK that
+hangs delays the script by 30 seconds, not by 30 seconds for each folder.</p>
+<p>The local tool and the one restored in the NuGet packages folder are each a
+<code>paket.dll</code>, which runs with the first <code>dotnet</code> that has a .NET runtime the tool
+runs on, looking at the one that runs the script, then in <code>DOTNET_ROOT</code>, the <code>PATH</code>
+and the default install folders: <code>C:\Program Files\dotnet</code> (and then
+<code>C:\Program Files (x86)\dotnet</code> for a 32-bit app) and
+<code>%LocalAppData%\Microsoft\dotnet</code> on Windows, <code>/usr/local/share/dotnet</code>,
+<code>/usr/share/dotnet</code>, <code>/usr/lib/dotnet</code> and <code>/usr/lib64/dotnet</code> on macOS and Linux,
+and <code>~/.dotnet</code>. Paket 12 runs on .NET 10, or on a later version with a <code>dotnet</code>
+that has no .NET 10, unless <code>DOTNET_ROLL_FORWARD</code> says otherwise, as <code>Minor</code> and
+<code>Disable</code> do. When the manifest says <code>"rollForward": true</code> for Paket, as
+<code>dotnet tool install --allow-roll-forward</code> writes it, the local tool runs with
+<code>dotnet --roll-forward Major</code>, as <code>dotnet tool run</code> does, whatever
+<code>DOTNET_ROLL_FORWARD</code> says, even <code>LatestMajor</code>: on the major version it targets
+with a <code>dotnet</code> that has it, and on a later one with a <code>dotnet</code> that doesn't. The
+most recent Paket .NET tool restored, which runs instead when the local tool isn't
+restored, runs without <code>--roll-forward Major</code>. A <code>dotnet</code> whose runtimes aren't
+known, such as the link <code>/usr/bin/dotnet</code>, comes after the ones known to have a
+runtime that the tool runs on, and a <code>dotnet</code> known to have none is only taken when
+no other one may have such a runtime: its error then names the runtime that is
+missing, which you can install, or set <code>DOTNET_ROOT</code> to the folder of a <code>dotnet</code>
+that has it. When no <code>dotnet</code> is found, set <code>DOTNET_ROOT</code> to the folder of <code>dotnet</code>
+in the environment of the IDE or app that runs F# Interactive, or add that folder
+to its <code>PATH</code>.</p>
+<p>A Paket installed with <code>--tool-path</code> or as a global tool is an executable that finds
+.NET by itself, as any .NET app does: through <code>DOTNET_ROOT</code> or the location where
+the .NET installer put it, but not through the <code>PATH</code>, so an install by the
+dotnet-install scripts, in <code>~/.dotnet</code> or <code>%LocalAppData%\Microsoft\dotnet</code>, needs
+<code>DOTNET_ROOT</code> in the environment of the IDE or app that runs F# Interactive.</p>
 <h2><a name="Install-the-extension" class="anchor" href="#Install-the-extension">Install the extension</a></h2>
 <p>You have two choices to deploy the assembly:</p>
 <h3><a name="Copying-the-assembly-next-to-the-host-process" class="anchor" href="#Copying-the-assembly-next-to-the-host-process">Copying the assembly next to the host process</a></h3>
