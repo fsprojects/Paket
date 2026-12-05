@@ -610,7 +610,7 @@ type Dependencies(dependenciesFileName: string) =
     member this.FindReferencesFor(group:string,package:string): string list =
         FindReferences.FindReferencesForPackage (GroupName group) (PackageName package) |> this.Process |> List.map (fun p -> p.FileName)
 
-    static member private FindPackagesByNameAsync(sources:PackageSource seq,searchTerm,?maxResults) =
+    static member private FindPackagesByNameAsync(root,sources:PackageSource seq,searchTerm,?maxResults) =
         let maxResults = defaultArg maxResults 1000
         let sources = sources |> Seq.toList |> List.distinct
         match sources with
@@ -633,8 +633,12 @@ type Dependencies(dependenciesFileName: string) =
                 |> Async.map (FSharp.Core.Result.mapError (fun err -> s.Url, err))
             | LocalNuGet(s,_) ->
                 async {
+                    let feed = Utils.getDirectoryInfoForLocalNuGetFeed (Utils.normalizeLocalPath s) None root
                     return
-                        Globbing.search s (sprintf "**/*%s*" searchTerm)
+                        // On Linux, the glob matches the file names with their case, and `dotnet nuget push` writes
+                        // them in lowercase: the search term is matched without case, as on nuget.org.
+                        Globbing.search feed.FullName "**/*.nupkg"
+                        |> List.filter (fun file -> String.containsIgnoreCase searchTerm (Path.GetFileNameWithoutExtension file))
                         |> List.distinctBy (fun s ->
                             let parts = FileInfo(s).Name.Split('.')
                             let nameParts = parts |> Seq.takeWhile (fun x -> x <> "nupkg" && System.Int32.TryParse x |> fst |> not)
@@ -657,28 +661,43 @@ type Dependencies(dependenciesFileName: string) =
                     return [||]
             })
 
-    static member FindPackagesByName(sources:PackageSource seq,searchTerm,?maxResults) =
+    /// Finds the packages that match the search term. The relative paths of local feeds
+    /// are taken from root, the folder of paket.dependencies.
+    static member FindPackagesByName(root:string,sources:PackageSource seq,searchTerm:string,?maxResults) =
         let maxResults = defaultArg maxResults 1000
-        Dependencies.FindPackagesByNameAsync(sources,searchTerm,maxResults)
+        Dependencies.FindPackagesByNameAsync(root,sources,searchTerm,maxResults)
         |> Async.Parallel
         |> Async.RunSynchronously
         |> Seq.concat
         |> Seq.toList
         |> List.distinct
 
-    static member SearchPackagesByName(sources:PackageSource seq,searchTerm,?cancellationToken,?maxResults) : IObservable<string> =
+    /// Finds the packages that match the search term. The relative paths of local feeds
+    /// are taken from the current directory.
+    static member FindPackagesByName(sources:PackageSource seq,searchTerm:string,?maxResults) =
+        Dependencies.FindPackagesByName(Directory.GetCurrentDirectory(),sources,searchTerm,?maxResults = maxResults)
+
+    /// Searches the packages that match the search term. The relative paths of local feeds
+    /// are taken from root, the folder of paket.dependencies.
+    static member SearchPackagesByName(root:string,sources:PackageSource seq,searchTerm:string,?cancellationToken,?maxResults) : IObservable<string> =
         let cancellationToken = defaultArg cancellationToken (System.Threading.CancellationToken())
         let maxResults = defaultArg maxResults 1000
-        Dependencies.FindPackagesByNameAsync(sources,searchTerm,maxResults)
+        Dependencies.FindPackagesByNameAsync(root,sources,searchTerm,maxResults)
         |> Seq.map (Observable.ofAsyncWithToken cancellationToken)
         |> Seq.reduce Observable.merge
         |> Observable.flatten
         |> Observable.distinct
 
+    /// Searches the packages that match the search term. The relative paths of local feeds
+    /// are taken from the current directory.
+    static member SearchPackagesByName(sources:PackageSource seq,searchTerm:string,?cancellationToken,?maxResults) : IObservable<string> =
+        Dependencies.SearchPackagesByName(Directory.GetCurrentDirectory(),sources,searchTerm,?cancellationToken = cancellationToken,?maxResults = maxResults)
+
     member this.SearchPackagesByName(searchTerm,?cancellationToken,?maxResults) : IObservable<string> =
         let cancellationToken = defaultArg cancellationToken (System.Threading.CancellationToken())
         let maxResults = defaultArg maxResults 1000
         Dependencies.SearchPackagesByName(
+            this.RootPath,
             this.GetSources() |> Seq.collect (fun kv -> kv.Value),
             searchTerm,
             cancellationToken,
