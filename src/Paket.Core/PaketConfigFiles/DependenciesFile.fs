@@ -86,6 +86,19 @@ type DependenciesFile(fileName,groups:Map<GroupName,DependenciesGroup>, textRepr
                 (0,Constants.MainDependencyGroup,0,textRepresentation.Count)
         firstLine,lastLine
 
+    /// The indentation of the first line of a named group that is not blank,
+    /// given to the lines added to that group; empty for the main group and for a new group.
+    let groupIndentation groupName (textRepresentation:System.Collections.Generic.List<string>) =
+        if groupName = Constants.MainDependencyGroup || not (groups.ContainsKey groupName) then
+            ""
+        else
+            let firstGroupLine,lastGroupLine = findGroupBorders groupName textRepresentation
+            seq { firstGroupLine .. min lastGroupLine (textRepresentation.Count - 1) }
+            |> Seq.map (fun i -> textRepresentation.[i])
+            |> Seq.tryFind (String.IsNullOrWhiteSpace >> not)
+            |> Option.map (fun line -> line.Substring(0, line.Length - line.TrimStart().Length))
+            |> Option.defaultValue ""
+
     let tryFindPackageLine groupName (packageName:PackageName) =
         let name = packageName.CompareString
         let _,_,found =
@@ -512,7 +525,12 @@ type DependenciesFile(fileName,groups:Map<GroupName,DependenciesGroup>, textRepr
     member this.AddAdditionalPackage(groupName, packageName:PackageName,versionRequirement,resolverStrategy,settings,kind,?pinDown) =
         let pinDown = defaultArg pinDown false
 
-        let packageString = DependenciesFileSerializer.packageString kind packageName versionRequirement resolverStrategy settings
+        let list = new System.Collections.Generic.List<_>()
+        list.AddRange textRepresentation
+
+        let indent = groupIndentation groupName list
+
+        let packageString = indent + DependenciesFileSerializer.packageString kind packageName versionRequirement resolverStrategy settings
 
         // Try to find alphabetical matching position to insert the package
         let isPackageInLastSource =
@@ -538,8 +556,6 @@ type DependenciesFile(fileName,groups:Map<GroupName,DependenciesGroup>, textRepr
                 |> Seq.takeWhile (fun (p:PackageRequirement) -> p.Name <= packageName || not isPackageInLastSource)
                 |> List.ofSeq
 
-        let list = new System.Collections.Generic.List<_>()
-        list.AddRange textRepresentation
         let newGroupInserted =
             this.InsertGroup(groupName, list)
 
@@ -573,7 +589,7 @@ type DependenciesFile(fileName,groups:Map<GroupName,DependenciesGroup>, textRepr
                             | [] ->
                                 list.Insert(firstGroupLine,packageString)
                                 list.Insert(firstGroupLine,"")
-                                list.Insert(firstGroupLine,DependenciesFileSerializer.sourceString Constants.DefaultNuGetStream)
+                                list.Insert(firstGroupLine,indent + DependenciesFileSerializer.sourceString Constants.DefaultNuGetStream)
                             | _ -> list.Insert(lastGroupLine, packageString)
                         | p::_ ->
                             match tryFindPackageLine groupName p.Name with

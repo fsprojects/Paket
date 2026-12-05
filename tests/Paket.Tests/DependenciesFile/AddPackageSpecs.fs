@@ -570,7 +570,7 @@ group Build
   nuget ILRepack
 
   github fsharp/FAKE modules/Octokit/Octokit.fsx
-nuget FSharp.Compiler.Service 1.4.0.1
+  nuget FSharp.Compiler.Service 1.4.0.1
 
 group Test
 
@@ -645,7 +645,7 @@ group Test
   nuget NUnit.Runners.Net4
   nuget NUnit
   github forki/FsUnit FsUnit.fs
-nuget FSharp.Compiler.Service 1.4.0.1"""
+  nuget FSharp.Compiler.Service 1.4.0.1"""
 
     cfg.ToString()
     |> shouldEqual (normalizeLineEndings expected)
@@ -784,9 +784,9 @@ github fsharp/FAKE src/app/FakeLib/Globbing/Globbing.fs
 github fsprojects/Chessie src/Chessie/ErrorHandling.fs
 
 group Build
-source https://www.nuget.org/api/v2
+  source https://www.nuget.org/api/v2
 
-nuget Microsoft.AspNet.WebApi
+  nuget Microsoft.AspNet.WebApi
 
 
   github fsharp/FAKE modules/Octokit/Octokit.fsx"""
@@ -896,6 +896,132 @@ clitool dotnet-fable 1.3.7
 nuget Rx-Main ~> 2.0
 nuget FAKE = 1.1
 nuget SignalR = 3.3.2"""
+
+    cfg.ToString()
+    |> shouldEqual (normalizeLineEndings expected)
+
+[<Test>]
+let ``should preserve indentation when adding package to an indented group``() =
+    let config = """source https://www.nuget.org/api/v2
+
+group Build
+  source https://www.nuget.org/api/v2
+  nuget Moq"""
+
+    let cfg = DependenciesFile.FromSource(config).Add(GroupName "Build", PackageName "Microsoft.AspNet.WebApi","")
+
+    let expected = """source https://www.nuget.org/api/v2
+
+group Build
+  source https://www.nuget.org/api/v2
+  nuget Microsoft.AspNet.WebApi
+  nuget Moq"""
+
+    cfg.ToString()
+    |> shouldEqual (normalizeLineEndings expected)
+
+[<Test>]
+let ``should indent the source added to an indented group without sources``() =
+    let config = """source https://www.nuget.org/api/v2
+
+group Build
+  github fsharp/FAKE modules/Octokit/Octokit.fsx
+
+group Test
+  source https://www.nuget.org/api/v2
+  nuget NUnit"""
+
+    let cfg = DependenciesFile.FromSource(config).Add(GroupName "Build", PackageName "Microsoft.AspNet.WebApi","")
+
+    let expected = """source https://www.nuget.org/api/v2
+
+group Build
+  source https://www.nuget.org/api/v2
+
+  nuget Microsoft.AspNet.WebApi
+
+  github fsharp/FAKE modules/Octokit/Octokit.fsx
+
+group Test
+  source https://www.nuget.org/api/v2
+  nuget NUnit"""
+
+    cfg.ToString()
+    |> shouldEqual (normalizeLineEndings expected)
+
+[<Test>]
+let ``should indent the first package of an indented group holding only its source``() =
+    let config = """source https://www.nuget.org/api/v2
+
+group Build
+  source https://www.nuget.org/api/v2"""
+
+    let cfg = DependenciesFile.FromSource(config).Add(GroupName "Build", PackageName "NUnit","")
+
+    let expected = """source https://www.nuget.org/api/v2
+
+group Build
+  source https://www.nuget.org/api/v2
+  nuget NUnit"""
+
+    cfg.ToString()
+    |> shouldEqual (normalizeLineEndings expected)
+
+[<Test>]
+let ``should indent a package added to an indented group followed by another group``() =
+    let config = """source https://www.nuget.org/api/v2
+
+group Build
+  nuget FAKE
+group Test
+  source https://www.nuget.org/api/v2"""
+
+    let cfg = DependenciesFile.FromSource(config).Add(GroupName "Build", PackageName "NUnit","")
+
+    let expected = """source https://www.nuget.org/api/v2
+
+group Build
+  nuget FAKE
+  nuget NUnit
+group Test
+  source https://www.nuget.org/api/v2"""
+
+    cfg.ToString()
+    |> shouldEqual (normalizeLineEndings expected)
+
+[<Test>]
+let ``should not indent a package added to a new group``() =
+    let config = """  source https://www.nuget.org/api/v2
+  nuget FAKE"""
+
+    let cfg = DependenciesFile.FromSource(config).Add(GroupName "Test", PackageName "NUnit","")
+
+    let expected = """  source https://www.nuget.org/api/v2
+  nuget FAKE
+
+group Test
+source https://www.nuget.org/api/v2
+
+nuget NUnit"""
+
+    cfg.ToString()
+    |> shouldEqual (normalizeLineEndings expected)
+
+[<Test>]
+let ``should keep the indentation when replacing a package of an indented group``() =
+    let config = """source https://www.nuget.org/api/v2
+
+group Build
+  source https://www.nuget.org/api/v2
+  nuget Moq ~> 4.0"""
+
+    let cfg = DependenciesFile.FromSource(config).Add(GroupName "Build", PackageName "Moq","4.0")
+
+    let expected = """source https://www.nuget.org/api/v2
+
+group Build
+  source https://www.nuget.org/api/v2
+  nuget Moq 4.0"""
 
     cfg.ToString()
     |> shouldEqual (normalizeLineEndings expected)
