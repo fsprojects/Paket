@@ -635,7 +635,10 @@ type Dependencies(dependenciesFileName: string) =
             | LocalNuGet(s,_) ->
                 async {
                     return
-                        Globbing.search s (sprintf "**/*%s*.nupkg" searchTerm)
+                        // On Linux, the glob matches the file names with their case, and `dotnet nuget push` writes
+                        // them in lowercase: the search term is matched without case, as on nuget.org.
+                        Globbing.search s "**/*.nupkg"
+                        |> List.filter (fun file -> String.containsIgnoreCase searchTerm (Path.GetFileNameWithoutExtension file))
                         |> List.distinctBy (fun s ->
                             let parts = FileInfo(s).Name.Split('.')
                             let nameParts = parts |> Seq.takeWhile (fun x -> x <> "nupkg" && System.Int32.TryParse x |> fst |> not)

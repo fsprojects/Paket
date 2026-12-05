@@ -43,6 +43,15 @@ let ``#4243 should autocomplete on a local feed with a folder per package and ve
     let feed = Path.Combine(originalScenarioPath "i004243-find-packages-local-feed", "nuget_repo")
     let source = PackageSource.LocalNuGet(feed,None)
     Dependencies.FindPackagesByName([source],"multi") |> shouldEqual ["MultiTarget"]
+    // The file names are in lowercase, and the search ignores the case, as on nuget.org.
+    Dependencies.FindPackagesByName([source],"MultiTarget") |> shouldEqual ["MultiTarget"]
     // Only the .nupkg.sha512 file has this text, so the check doesn't depend on the order in which
     // the file system lists the files.
     Dependencies.FindPackagesByName([source],"sha512") |> shouldEqual []
+
+[<Test>]
+let ``should autocomplete on a local feed whose file names have uppercase letters``() =
+    // The search ignores the case of the file names, as of the search text.
+    let feed = Path.Combine(originalScenarioPath "i001219-props-files", "nuget_repo")
+    let result = Dependencies.FindPackagesByName([PackageSource.LocalNuGet(feed,None)],"multi")
+    result |> shouldEqual ["MultiTarget"]
