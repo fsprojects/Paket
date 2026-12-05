@@ -55,3 +55,18 @@ let ``should autocomplete on a local feed whose file names have uppercase letter
     let feed = Path.Combine(originalScenarioPath "i001219-props-files", "nuget_repo")
     let result = Dependencies.FindPackagesByName([PackageSource.LocalNuGet(feed,None)],"multi")
     result |> shouldEqual ["MultiTarget"]
+
+[<Test>]
+let ``#4243 should autocomplete on a local feed relative to the given root``() =
+    let root = originalScenarioPath "i004243-find-packages-local-feed"
+    let result = Dependencies.FindPackagesByName(root,[PackageSource.LocalNuGet("nuget_repo",None)],"multi")
+    result |> shouldEqual ["MultiTarget"]
+
+[<Test>]
+let ``#4243 should autocomplete on a local feed in the home directory``() =
+    let feed = Path.Combine(originalScenarioPath "i004243-find-packages-local-feed", "nuget_repo")
+    let relative = Path.GetRelativePath(Utils.GetHomeDirectory(), feed)
+    Assume.That(not (Path.IsPathRooted relative), "The feed is on another drive than the home directory")
+    let source = PackageSource.Parse("source ~/" + relative)
+    let result = Dependencies.FindPackagesByName([source],"multi")
+    result |> shouldEqual ["MultiTarget"]

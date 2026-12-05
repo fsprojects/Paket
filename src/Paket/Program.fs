@@ -454,12 +454,15 @@ let discoverPackageSources explicitSource (dependencies: Dependencies option) =
 
 let findPackages silent (results : ParseResults<_>) =
     let maxResults = defaultArg (results.TryGetResult FindPackagesArgs.Max_Results) 10000
-    let sources  =
-        let dependencies = Dependencies.TryLocate()
-        discoverPackageSources (results.TryGetResult FindPackagesArgs.Source) dependencies
+    let dependencies = Dependencies.TryLocate()
+    let sources = discoverPackageSources (results.TryGetResult FindPackagesArgs.Source) dependencies
+    let root =
+        match dependencies with
+        | Some d -> d.RootPath
+        | None -> Directory.GetCurrentDirectory()
 
     let searchAndPrint searchText =
-        for p in Dependencies.FindPackagesByName(sources,searchText,maxResults) do
+        for p in Dependencies.FindPackagesByName(root,sources,searchText,maxResults) do
             tracefn "%s" p
 
     let search = results.TryGetResult FindPackagesArgs.Search
