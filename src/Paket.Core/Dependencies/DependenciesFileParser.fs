@@ -293,7 +293,7 @@ module DependenciesFileParser =
             | _ -> failwithf "could not retrieve external lock from %s" trimmed
         | _ -> None
 
-    let private (|Empty|_|) (line:string) =
+    let internal (|Empty|_|) (line:string) =
         match line.Trim()  with
         | _ when String.IsNullOrWhiteSpace line -> Some (Empty line)
         | String.RemovePrefix "version" _ as trimmed -> Some (Empty trimmed) // Parsed by the boostrapper, not paket itself
