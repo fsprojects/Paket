@@ -1,5 +1,7 @@
 #### Unreleased
 
+#### 12.0.1
+
 * deps(BREAKING): Replace Chessie with FsToolkit.ErrorHandling in Paket.Core. Recompile callers of affected APIs and replace Chessie patterns and helpers with F# `Ok` and `Error`. `CredsMigrationMode.Parse` returns one error, and `LockFile.GetPackageHullSafe` returns a list of errors - https://github.com/fsprojects/Paket/pull/4513
 * fix: `paket add` indents the lines that it writes into an indented group of `paket.dependencies`, the package and the `source` that it adds to a group without one, as the first line of the group: it wrote them at column 0. In a new group, they stay at column 0 - https://github.com/fsprojects/Paket/issues/3784
 * fix: `paket add` indents the lines that it writes into an indented group of `paket.dependencies`, the package and the `source` that it adds to a group without one, as the first line of the group that is not a comment: it wrote them at column 0. In a new group, they stay at column 0 - https://github.com/fsprojects/Paket/issues/3784
@@ -9,6 +11,7 @@
 * fix: `paket find-packages` ignores the case of the search text in a local feed, as on nuget.org. On Linux, it found only the packages whose `.nupkg` file name has the text in the same case: in a feed written by `dotnet nuget push`, whose file names are in lowercase, it found nothing for a text with an uppercase letter, such as the ID of the package
 * fix: `paket find-packages` finds the packages of a local feed whose path starts with `~/` or is relative, as `paket install` does: in the home directory, or from the folder of `paket.dependencies`. It looked for them from the current folder, taking `~` as a folder name, so that it found none of the packages of a feed in `~/`, nor of a relative feed when run from a subfolder - https://github.com/fsprojects/Paket/issues/4243
 * fix: Paket takes the local feeds `source ~`, `source ~/` and those whose path starts with `~\`, as `source ~\nuget`, in the home directory, as those whose path starts with `~/`: it took them as relative to the folder of `paket.dependencies`
+* See 12.0.1-alpha001 
 
 #### 12.0.1-alpha001 - 2026-11-28
 
