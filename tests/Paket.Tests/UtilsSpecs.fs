@@ -38,6 +38,18 @@ let ``normalize path with home directory``() =
     "~/data" 
     |> Utils.normalizeLocalPath
     |> shouldEqual (AbsolutePath (Path.Combine(GetHomeDirectory(), "data")))
+
+[<Test>]
+let ``normalize path with home directory and a backslash``() =
+    "~\\data"
+    |> normalizeLocalPath
+    |> shouldEqual (AbsolutePath (Path.Combine(GetHomeDirectory(), "data")))
+
+[<Test>]
+let ``normalize the home directory``() =
+    "~"
+    |> normalizeLocalPath
+    |> shouldEqual (AbsolutePath (GetHomeDirectory()))
         
 [<Test>]
 let ``relative local path is returned as is``() =

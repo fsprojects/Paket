@@ -128,7 +128,9 @@ type PathReference =
     | RelativePath of string
 
 let normalizeLocalPath (path:string) =
-    if path.StartsWith "~/" then
+    if path = "~" then
+        AbsolutePath (GetHomeDirectory())
+    elif path.StartsWith "~/" || path.StartsWith "~\\" then
         AbsolutePath (Path.Combine(GetHomeDirectory(), path.Substring 2))
     elif Path.IsPathRooted path then
         AbsolutePath path
