@@ -6,10 +6,6 @@ NUGET
     Argu (6.2.5)
       FSharp.Core (>= 6.0) - restriction: || (== net10.0) (&& (== net461) (>= netstandard2.0)) (== netstandard2.0)
       System.Configuration.ConfigurationManager (>= 4.4) - restriction: || (== net10.0) (&& (== net461) (>= netstandard2.0)) (== netstandard2.0)
-    Chessie (0.6)
-      FSharp.Core  - restriction: || (&& (== net10.0) (< netstandard1.6)) (== net461) (&& (== netstandard2.0) (< netstandard1.6))
-      FSharp.Core (>= 4.0.1.7-alpha) - restriction: || (== net10.0) (&& (== net461) (>= netstandard1.6)) (== netstandard2.0)
-      NETStandard.Library (>= 1.6) - restriction: || (== net10.0) (&& (== net461) (>= netstandard1.6)) (== netstandard2.0)
     DotNet.ReproducibleBuilds (2.0.5) - copy_local: true
     Fake.Core.Context (6.2) - restriction: || (== net10.0) (&& (== net461) (>= netstandard2.0)) (== netstandard2.0)
       FSharp.Core (>= 8.0.400) - restriction: || (== net10.0) (&& (== net461) (>= netstandard2.0)) (== netstandard2.0)
@@ -46,6 +42,8 @@ NUGET
       System.Reflection.Metadata (>= 9.0) - restriction: || (== net10.0) (&& (== net461) (>= netstandard2.0)) (== netstandard2.0)
       System.Runtime.CompilerServices.Unsafe (>= 6.1) - restriction: || (== net10.0) (&& (== net461) (>= netstandard2.0)) (== netstandard2.0)
     FSharp.Core (9.0.303)
+    FsToolkit.ErrorHandling (5.2) - restriction: == net10.0
+      FSharp.Core (>= 9.0.300) - restriction: || (== net10.0) (&& (== net461) (>= net9.0)) (&& (== netstandard2.0) (>= net9.0))
     Microsoft.CodeCoverage (18.11) - restriction: || (== net10.0) (== net461) (&& (== netstandard2.0) (>= net45)) (&& (== netstandard2.0) (>= netcoreapp1.0))
     Microsoft.DotNet.InternalAbstractions (1.0) - restriction: || (== net10.0) (&& (== net461) (>= netcoreapp1.0)) (&& (== netstandard2.0) (>= netcoreapp1.0))
       System.AppContext (>= 4.1) - restriction: || (== net10.0) (&& (== net461) (< net451)) (== netstandard2.0)

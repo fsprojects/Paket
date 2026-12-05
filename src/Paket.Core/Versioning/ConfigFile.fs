@@ -6,7 +6,7 @@ open System.Security.Cryptography
 open System.Text
 open System.IO
 
-open Chessie.ErrorHandling
+open FsToolkit.ErrorHandling
 open Paket.Core.Common
 open Paket.Domain
 open Paket.Xml
@@ -22,14 +22,14 @@ let private getConfigNode (nodeName : string) =
             try 
                 use f = File.OpenRead(Constants.PaketConfigFile)
                 doc.Load f
-                ok doc.DocumentElement
-            with _ -> fail ConfigFileParseError
+                Ok doc.DocumentElement
+            with _ -> Error ConfigFileParseError
         else
             let element = doc.CreateElement rootElement
             doc.AppendChild element |> ignore
-            ok element
+            Ok element
 
-    trial {
+    result {
         let! root = rootNode
         let node = 
             match root |> getNode nodeName with
@@ -40,7 +40,7 @@ let private getConfigNode (nodeName : string) =
     }
 
 let private saveConfigNode (node : XmlNode) =
-    trial {
+    result {
         do! createDir Constants.PaketConfigFolder
         do! saveNormalizedXml Constants.PaketConfigFile node.OwnerDocument
     }
@@ -160,7 +160,7 @@ let GetAuthenticationProvider (source : string) =
     AuthProvider.ofFunction (fun _ -> GetAuthenticationForUrl(source,source))
 
 let AddCredentials (source, username, password, authType) = 
-    trial { 
+    result {
         let! credentialsNode = getConfigNode "credentials"
         let newCredentials = 
             match getSourceNodes credentialsNode source "credential" |> List.tryHead with
@@ -178,7 +178,7 @@ let AddCredentials (source, username, password, authType) =
     }
 
 let AddToken (source, token) =
-    trial {
+    result {
         let! credentialsNode = getConfigNode "credentials"
         let newToken = 
             match getSourceNodes credentialsNode source "token" |> List.tryHead with

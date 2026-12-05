@@ -3,7 +3,6 @@
 open System.IO
 open Paket
 open Paket.Domain
-open Chessie.ErrorHandling
 open FsUnit
 open NUnit.Framework
 open TestHelpers

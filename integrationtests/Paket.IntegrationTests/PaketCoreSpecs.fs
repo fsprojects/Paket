@@ -7,7 +7,6 @@ open System
 open System.IO
 open System.Diagnostics
 open Paket
-open Chessie.ErrorHandling
 open Paket.Domain 
 
 let alternativeProjectRoot = None

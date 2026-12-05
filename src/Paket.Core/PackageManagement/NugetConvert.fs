@@ -10,7 +10,7 @@ open Paket.Logging
 open Paket.Xml
 open Paket.PackageSources
 open Paket.Requirements
-open Chessie.ErrorHandling
+open FsToolkit.ErrorHandling
 open Paket.PackagesConfigFile
 open InstallProcess
 
@@ -21,10 +21,10 @@ type CredsMigrationMode =
 
     static member Parse(s : string) =
         match s with
-        | "encrypt" -> ok Encrypt
-        | "plaintext" -> ok Plaintext
-        | "selective" -> ok Selective
-        | _ ->  InvalidCredentialsMigrationMode s |> fail
+        | "encrypt" -> Ok Encrypt
+        | "plaintext" -> Ok Plaintext
+        | "selective" -> Ok Selective
+        | _ ->  InvalidCredentialsMigrationMode s |> Error
 
     static member ToAuthentication mode sourceName auth =
         match mode, auth with
@@ -82,11 +82,11 @@ type NugetConfig =
             let doc = XmlDocument()
             ( use f = File.OpenRead file.FullName
               doc.Load(f))
-            (doc |> getNode "configuration").Value |> ok
+            (doc |> getNode "configuration").Value |> Ok
         with _ ->
             file
             |> NugetConfigFileParseError
-            |> fail
+            |> Error
 
     static member OverrideConfig nugetConfig (configNode : XmlNode) =
         let getAuth key =
@@ -197,11 +197,11 @@ module NugetEnv =
         |> List.filter (fun fi -> fi.Exists)
         |> List.fold (fun config file ->
                         config
-                        |> bind (fun config ->
+                        |> Result.bind (fun config ->
                             file
                             |> NugetConfig.GetConfigNode
-                            |> lift (NugetConfig.OverrideConfig config)))
-                        (ok NugetConfig.Empty)
+                            |> Result.map (NugetConfig.OverrideConfig config)))
+                        (Ok NugetConfig.Empty)
 
     let readNuGetPackages(rootDirectory : DirectoryInfo) =
         let readSingle(file : FileInfo) =
@@ -209,16 +209,16 @@ module NugetEnv =
                 { File = file
                   Type = if file.Directory.Name = ".nuget" then SolutionLevel else ProjectLevel
                   Packages = PackagesConfigFile.Read file.FullName }
-                |> ok
-            with _ -> fail (NugetPackagesConfigParseError file)
+                |> Ok
+            with _ -> Error (NugetPackagesConfigParseError file)
 
         let readPackages (projectFile : ProjectFile) : Result<ProjectFile * option<NugetPackagesConfig>, DomainMessage> =
             let path = Path.Combine(Path.GetDirectoryName(projectFile.FileName), Constants.PackagesConfigFile)
             if File.Exists path then
-                FileInfo(path) |> readSingle |> lift Some
+                FileInfo(path) |> readSingle |> Result.map Some
             else
-                Result.Succeed None
-            |> lift (fun configFile -> (projectFile,configFile))
+                Ok None
+            |> Result.map (fun configFile -> (projectFile,configFile))
 
         // FindAllProjects does not descend into the folders that are links, which read warns about,
         // so only the project files that are links are left to skip, with a warning
@@ -233,8 +233,10 @@ module NugetEnv =
 
         projectFiles
         |> Array.map readPackages
-        |> collect
-    let read (rootDirectory : DirectoryInfo) = trial {
+        |> Array.toList
+        |> List.sequenceResultA
+
+    let read (rootDirectory : DirectoryInfo) = validation {
         let rootNuGetFolder = nugetFolderOf rootDirectory
         if isLink rootNuGetFolder
         then traceWarnfn $"%s{rootNuGetFolder.FullName} is a link: convert-from-nuget reads its nuget.config, if any, but leaves its files in place."
@@ -395,9 +397,10 @@ let createDependenciesFileR (rootDirectory : DirectoryInfo) nugetEnv mode =
                 dependenciesFile.Add(groupName, packageName,versionRequirement.Range,installSettings, reqKind)) dependenciesFile
         try
             DependenciesFile.ReadFromFile dependenciesFileName
-            |> ok
-        with e -> DependenciesFileParseError (FileInfo dependenciesFileName, e) |> fail
-        |> lift addPackages
+            |> Ok
+        with e -> DependenciesFileParseError (FileInfo dependenciesFileName, e) |> Error
+        |> Result.map addPackages
+        |> Result.mapError List.singleton
 
     let create() =
         let sources =
@@ -409,14 +412,14 @@ let createDependenciesFileR (rootDirectory : DirectoryInfo) nugetEnv mode =
             |> List.map (fun (n, auth) -> n, auth |> Option.map (CredsMigrationMode.ToAuthentication mode n))
             |> List.filter (fun (key,v) -> key.Contains "NuGetFallbackFolder" |> not)
             |> List.map (fun (source, auth) ->
-                            try PackageSource.Parse(source,AuthProvider.ofFunction (fun _ -> auth)) |> ok
-                            with _ -> source |> PackageSourceParseError |> fail
-                            |> successTee PackageSource.WarnIfNoConnection)
+                            try PackageSource.Parse(source,AuthProvider.ofFunction (fun _ -> auth)) |> Ok
+                            with _ -> source |> PackageSourceParseError |> Error
+                            |> Result.tee (fun source -> PackageSource.WarnIfNoConnection(source, [])))
 
-            |> collect
+            |> List.sequenceResultA
 
         sources
-        |> lift (fun sources ->
+        |> Result.map (fun sources ->
             let sourceLines = sources |> List.map (fun s -> DependenciesFileSerializer.sourceString(s.ToString()))
             let packageLines =
                 packages
@@ -433,7 +436,7 @@ let createDependenciesFileR (rootDirectory : DirectoryInfo) nugetEnv mode =
             Paket.DependenciesFile(DependenciesFileParser.parseDependenciesFile dependenciesFileName false newLines))
 
     if File.Exists dependenciesFileName then read() else create()
-    |> lift (fun d -> d.SimplifyFrameworkRestrictions())
+    |> Result.map (fun d -> d.SimplifyFrameworkRestrictions())
 
 let convertPackagesConfigToReferencesFile projectFileName packagesConfig =
     let referencesFile = ProjectFile.FindOrCreateReferencesFile(FileInfo projectFileName)
@@ -509,7 +512,7 @@ let convertProjects nugetEnv =
 
         yield project, referencesFile]
 
-let createPaketEnv rootDirectory nugetEnv credsMirationMode = trial {
+let createPaketEnv rootDirectory nugetEnv credsMirationMode = result {
     let! depFile = createDependenciesFileR rootDirectory nugetEnv credsMirationMode
     let convertedProjects = convertProjects nugetEnv
     return PaketEnv.create rootDirectory depFile None convertedProjects
@@ -539,21 +542,21 @@ let updateSolutions (rootDirectory : DirectoryInfo) (nugetFiles : string list) =
         | ".slnx" -> update fi (fun fileName -> SlnxSolutionFile fileName :> ISolutionFile)
         | _ -> None)
 
-let createResult(rootDirectory, nugetEnv, credsMirationMode) = trial {
+let createResult(rootDirectory, nugetEnv, credsMirationMode) = result {
     let! paketEnv = createPaketEnv rootDirectory nugetEnv credsMirationMode
     let nugetFiles = NugetEnv.filesToRemove nugetEnv |> List.map (fun fi -> fi.FullName)
     return ConvertResultR.create nugetEnv paketEnv (updateSolutions rootDirectory nugetFiles)
 }
 
-let convertR rootDirectory force credsMigrationMode = trial {
+let convertR rootDirectory force credsMigrationMode : Validation<_, DomainMessage> = validation {
     let! credsMigrationMode =
         defaultArg
             (credsMigrationMode |> Option.map CredsMigrationMode.Parse)
-            (ok Encrypt)
+            (Ok Encrypt)
 
     // checked first, so that NugetEnv.read does not warn about a conversion that is refused anyway
     let! rootDirectory =
-        if force then ok rootDirectory
+        if force then Ok rootDirectory
         else PaketEnv.ensureNotExists rootDirectory
 
     let! nugetEnv = NugetEnv.read rootDirectory
@@ -598,7 +601,7 @@ let replaceNuGetWithPaket initAutoRestore installAfter result =
 
     if initAutoRestore && (autoVSPackageRestore || result.NuGetEnv.NuGetTargets.IsSome) then
         try
-            VSIntegration.TurnOnAutoRestore result.PaketEnv |> returnOrFail
+            VSIntegration.TurnOnAutoRestore result.PaketEnv |> returnOrFailMany
         with
         | exn ->
             traceWarnfn "Could not enable auto restore%sMessage: %s" Environment.NewLine exn.Message
