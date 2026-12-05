@@ -4,7 +4,6 @@ open System.IO
 open Paket
 open NUnit.Framework
 open FsUnit
-open Chessie.ErrorHandling
 open Paket.TestHelpers
 
 let private configWithSource key =
@@ -27,7 +26,7 @@ let ``NugetEnv.read should find the files of the .nuget folder and list the file
         File.WriteAllText(Path.Combine(projectFolder, "App.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />")
         File.WriteAllText(Path.Combine(projectFolder, "packages.config"), "<packages />")
 
-        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFail
+        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFailMany
 
         // on a case-insensitive file system the nuget.config is named as NuGet looks for it
         nugetEnv.NuGetConfigFiles |> List.map (fun fi -> fi.Name.ToLowerInvariant()) |> shouldEqual [ "nuget.config" ]
@@ -79,7 +78,7 @@ let ``NugetEnv.read should read the sources of .nuget/NuGet.Config``() =
         Directory.CreateDirectory nugetFolder |> ignore
         File.WriteAllText(Path.Combine(nugetFolder, "NuGet.Config"), configWithSource "corp")
 
-        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFail
+        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFailMany
 
         nugetEnv.NuGetConfig.PackageSources |> Map.containsKey "corp" |> shouldEqual true)
 
@@ -95,7 +94,7 @@ let ``NugetEnv.read should prefer the files of the .nuget folder``() =
         File.WriteAllText(Path.Combine(nugetFolder, "NuGet.Config"), "<configuration />")
         File.WriteAllText(Path.Combine(root, "nuget.config"), "<configuration />")
 
-        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFail
+        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFailMany
 
         nugetEnv.NuGetExe |> Option.map (fun fi -> fi.FullName) |> shouldEqual (Some (Path.Combine(nugetFolder, "NuGet.exe")))
         // on a case-insensitive file system the names are the ones NuGet looks for
@@ -115,7 +114,7 @@ let ``NugetEnv.read should only read the nuget.config of a .nuget folder that is
         File.WriteAllText(Path.Combine(repository, "nuget.config"), configWithSource "repository")
         createDirectoryLinkOrIgnore (Path.Combine(repository, ".nuget")) outside
 
-        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFail)
+        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFailMany)
 
         warnings |> List.exists (fun warning -> warning.Contains(Path.Combine(repository, ".nuget")) && warning.Contains "is a link") |> shouldEqual true
         nugetEnv.NuGetExe |> shouldEqual None
@@ -137,7 +136,7 @@ let ``NugetEnv.read and updateSolutions should skip the files, projects and solu
         Directory.CreateDirectory repository |> ignore
         createDirectoryLinkOrIgnore (Path.Combine(repository, "shared")) outside
 
-        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFail)
+        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFailMany)
         let solutions = NuGetConvert.updateSolutions (DirectoryInfo repository) []
 
         nugetEnv.NuGetProjectFiles |> shouldBeEmpty
@@ -156,7 +155,7 @@ let ``NugetEnv.read should skip the project files that are links``() =
         File.WriteAllText(Path.Combine(repository, "packages.config"), "<packages />")
         createFileLinkOrIgnore (Path.Combine(repository, "Lib.csproj")) outside
 
-        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFail)
+        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFailMany)
 
         nugetEnv.NuGetProjectFiles |> shouldBeEmpty
         warnings |> List.exists (fun warning -> warning.Contains(Path.Combine(repository, "Lib.csproj"))) |> shouldEqual true)
@@ -169,7 +168,7 @@ let ``NugetEnv.read should warn once about a folder link that makes a cycle``() 
         File.WriteAllText(Path.Combine(app, "App.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />")
         createDirectoryLinkOrIgnore (Path.Combine(app, "cycle")) app
 
-        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFail)
+        let nugetEnv, warnings = collectWarnings (fun () -> NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFailMany)
 
         nugetEnv.NuGetProjectFiles |> List.map (fun (project, _) -> project.FileName) |> shouldEqual [ Path.Combine(app, "App.csproj") ]
         warnings |> List.filter (fun warning -> warning.Contains(Path.Combine(app, "cycle"))) |> List.length |> shouldEqual 1)
@@ -195,7 +194,7 @@ let ``updateSolutions should remove the entries of the deleted NuGet files only`
         let solutionFile = Path.Combine(repository, solutionName)
         File.WriteAllText(solutionFile, content)
         let nugetFiles =
-            NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFail
+            NuGetConvert.NugetEnv.read (DirectoryInfo repository) |> returnOrFailMany
             |> NuGetConvert.NugetEnv.filesToRemove
             |> List.map (fun fi -> fi.FullName)
 
@@ -226,7 +225,7 @@ let ``NugetEnv.read should read and remove the NuGet.Config of the root``() =
     withTempDir (fun root ->
         File.WriteAllText(Path.Combine(root, "NuGet.Config"), configWithSource "corp")
 
-        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFail
+        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFailMany
 
         nugetEnv.NuGetConfig.PackageSources |> Map.containsKey "corp" |> shouldEqual true
         nugetEnv.NuGetConfigFiles
@@ -243,7 +242,7 @@ let ``NugetEnv.read should only read and remove the nuget.config that NuGet read
         if Directory.GetFiles(nugetFolder).Length < 2 then
             Assert.Ignore "The file system ignores the case of the file names"
 
-        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFail
+        let nugetEnv = NuGetConvert.NugetEnv.read (DirectoryInfo root) |> returnOrFailMany
 
         nugetEnv.NuGetConfig.PackageSources |> Map.containsKey "lower" |> shouldEqual true
         nugetEnv.NuGetConfig.PackageSources |> Map.containsKey "upper" |> shouldEqual false
@@ -307,3 +306,10 @@ let ``updateSolutions should leave the sln files it cannot update``() =
 
         warnings |> List.exists (fun warning -> warning.Contains truncated) |> shouldEqual true
         solutions |> Array.map (fun solution -> solution.FileName) |> shouldEqual [| slnx |])
+
+[<Test>]
+let ``ConvertFromNuget should report the invalid credentials migration mode``() =
+    withTempDir (fun root ->
+        let ex = Assert.Throws<System.Exception>(fun () ->
+            Dependencies.ConvertFromNuget(false, false, false, Some "unknown", DirectoryInfo root))
+        ex.Message |> shouldEqual "Invalid credentials migration mode: unknown.")

@@ -1,6 +1,6 @@
 Argu
 FSharp.Core
-Chessie
+FsToolkit.ErrorHandling
 
 # workaround for transitive of FSharp.Core not pulled when packaging as PackAsTool
 Newtonsoft.Json

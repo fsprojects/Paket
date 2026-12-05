@@ -3,7 +3,7 @@
 open System.IO
 open Logging
 open System
-open Chessie.ErrorHandling
+open FsToolkit.ErrorHandling
 open Domain
 open InstallProcess
 
@@ -11,7 +11,7 @@ open InstallProcess
 let TurnOffAutoRestore environment = 
     let exeDir = Path.Combine(environment.RootDirectory.FullName, Constants.PaketFolderName)
     
-    trial {
+    result {
         let paketTargetsPath = Path.Combine(exeDir, Constants.TargetsFileName)
         do! removeFile paketTargetsPath
 
@@ -27,7 +27,7 @@ let TurnOffAutoRestore environment =
 
 /// Activates the Visual Studio NuGet autorestore feature in all projects
 let TurnOnAutoRestore environment =
-    trial {
+    validation {
         do! TurnOffAutoRestore environment
         let paketTargetsPath = RestoreProcess.extractPaketTargets environment.RootDirectory.FullName
 

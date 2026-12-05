@@ -1,6 +1,5 @@
 module Paket.LocalFileSpecs
 
-open Chessie.ErrorHandling
 
 open NUnit.Framework
 
@@ -22,7 +21,7 @@ let ``should parse single dev source override``() =
                  LocalNuGet ("./local_source", None),
                  None) 
         ]
-        |> Trial.ok
+        |> Ok
 
     let actual = LocalFile.parse (toLines contents |> Array.toList)
 
@@ -40,7 +39,7 @@ let ``should parse single dev source override in group``() =
                  LocalNuGet ("./local_source", None),
                  None) 
         ]
-        |> Trial.ok
+        |> Ok
 
     let actual = LocalFile.parse (toLines contents |> Array.toList)
 
@@ -59,7 +58,7 @@ let ``should parse single dev source override with version``() =
                  LocalNuGet ("./local_source", None),
                  Some SemVer.Zero) 
         ]
-        |> Trial.ok
+        |> Ok
 
     let actual = LocalFile.parse (toLines contents |> Array.toList)
 
@@ -77,7 +76,12 @@ let ``should ignore comments``() =
     let actual = LocalFile.parse (toLines contents |> Array.toList)
 
     match actual with
-    | Ok (LocalFile overrides, _) ->
+    | Ok (LocalFile overrides) ->
         overrides |> shouldHaveLength 2
-    | Bad msgs ->
+    | Error msgs ->
         Assert.Fail (msgs |> String.concat System.Environment.NewLine)
+
+[<Test>]
+let ``should report every invalid override in file order``() =
+    LocalFile.parse [ "bad first"; "# ignored"; "nuget A -> source ./local"; "bad last" ]
+    |> shouldEqual (Error [ "Cannot parse line 'bad first'"; "Cannot parse line 'bad last'" ])

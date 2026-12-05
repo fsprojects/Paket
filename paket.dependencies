@@ -10,7 +10,7 @@ nuget Newtonsoft.Json >= 10.0.3 redirects: force
 # Argu 6.1.2 to 6.2.2 carry regressions of fsprojects/Argu#127 in the parsing of subcommands
 nuget Argu >= 6.2.3
 nuget FSharp.Core >= 6.0.3
-nuget Chessie >= 0.6
+nuget FsToolkit.ErrorHandling >= 5.2.0 framework: net10.0
 nuget Mono.Cecil ~> 0.11.1
 
 nuget System.Security.Cryptography.ProtectedData >= 4.4

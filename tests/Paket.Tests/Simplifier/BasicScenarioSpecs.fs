@@ -55,9 +55,9 @@ let ``should not remove dependencies with settings or version restrictions``() =
     let before = PaketEnv.create dummyDir depFile0 lockFile0 projects0
 
     match Simplifier.simplify false before with
-    | Chessie.ErrorHandling.Bad(msgs) ->
-        failwith (String.concat Environment.NewLine (msgs |> List.map string))
-    | Chessie.ErrorHandling.Ok((_,after),_) ->
+    | Error errors ->
+        failwith (String.concat Environment.NewLine (errors |> List.map string))
+    | Ok (_,after) ->
         let depFile,refFiles = after.DependenciesFile, after.Projects |> List.map snd
         depFile.Groups.[Constants.MainDependencyGroup].Packages |> List.map (fun p -> p.Name) |> shouldEqual [PackageName"A";PackageName"C";PackageName"D";PackageName"E";PackageName"F"]
         refFiles.Head.Groups.[Constants.MainDependencyGroup].NugetPackages |> shouldEqual [PackageInstallSettings.Default("A"); PackageInstallSettings.Default("D")]
@@ -93,9 +93,9 @@ let ``should remove one level deep transitive dependencies from dep and ref file
     let before = PaketEnv.create dummyDir depFile1 lockFile1 projects1
     
     match Simplifier.simplify false before with
-    | Chessie.ErrorHandling.Bad(msgs) -> 
+    | Error msgs ->
         failwith (String.concat Environment.NewLine (msgs |> List.map string))
-    | Chessie.ErrorHandling.Ok((_,after),_) ->
+    | Ok(_,after) ->
         let depFile,refFiles = after.DependenciesFile, after.Projects |> List.map snd
         depFile.Groups.[Constants.MainDependencyGroup].Packages |> List.map (fun p -> p.Name) |> shouldEqual [PackageName"A";PackageName"D"]
         refFiles.Head.Groups.[Constants.MainDependencyGroup].NugetPackages |> shouldEqual [PackageInstallSettings.Default("A"); PackageInstallSettings.Default("D")]
@@ -136,9 +136,9 @@ let ``should remove all transitive dependencies from dep file recursively``() =
     let before = PaketEnv.create dummyDir depFile2 lockFile2 projects2
     
     match Simplifier.simplify false before with
-    | Chessie.ErrorHandling.Bad(msgs) -> 
+    | Error msgs ->
         failwith (String.concat Environment.NewLine (msgs |> List.map string))
-    | Chessie.ErrorHandling.Ok((_,after),_) ->
+    | Ok (_,after) ->
         let depFile,refFiles = after.DependenciesFile, after.Projects |> List.map snd
         depFile.Groups.[Constants.MainDependencyGroup].Packages |> List.map (fun p -> p.Name) |> shouldEqual [PackageName"A";PackageName"C"]
         refFiles.Head.Groups.[Constants.MainDependencyGroup].NugetPackages |>  shouldEqual [PackageInstallSettings.Default("A"); PackageInstallSettings.Default("C")]
@@ -214,9 +214,9 @@ let ``should remove all transitive dependencies from dep file with multiple grou
     let before = PaketEnv.create dummyDir depFile3 lockFile3 projects3
     
     match Simplifier.simplify false before with
-    | Chessie.ErrorHandling.Bad(msgs) -> 
+    | Error msgs ->
         failwith (String.concat Environment.NewLine (msgs |> List.map string))
-    | Chessie.ErrorHandling.Ok((_,after),_) ->
+    | Ok (_,after) ->
         let depFile,refFiles = after.DependenciesFile, after.Projects |> List.map snd
         depFile.Groups.[Constants.MainDependencyGroup].Packages |> List.map (fun p -> p.Name) |> shouldEqual [PackageName"A";PackageName"C"]
         refFiles.Head.Groups.[Constants.MainDependencyGroup].NugetPackages |>  shouldEqual [PackageInstallSettings.Default("A"); PackageInstallSettings.Default("C")]
@@ -278,9 +278,9 @@ let ``should remove all transitive dependencies from dep file and ref file with 
     let fooGroupName = (GroupName "Foo")
 
     match Simplifier.simplify false before with
-    | Chessie.ErrorHandling.Bad(msgs) -> 
+    | Error msgs ->
         failwith (String.concat Environment.NewLine (msgs |> List.map string))
-    | Chessie.ErrorHandling.Ok((_,after),_) ->
+    | Ok (_,after) ->
         let depFile,refFiles = after.DependenciesFile, after.Projects |> List.map snd
         depFile.Groups.[fooGroupName].Packages |> List.map (fun p -> p.Name) |> shouldEqual [PackageName"A";PackageName"C"]
         refFiles.Head.Groups.[fooGroupName].NugetPackages |>  shouldEqual [PackageInstallSettings.Default("A"); PackageInstallSettings.Default("C")]
@@ -526,3 +526,32 @@ System.ValueTuple"""
     originalLockFile.SimplifyFrameworkRestrictions().ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings before)
+
+[<Test>]
+let ``Simplify reports all missing dependencies in the first failing group``() =
+    withTempDir (fun root ->
+        let deps = System.IO.Path.Combine(root, "paket.dependencies")
+        let lock = System.IO.Path.Combine(root, "paket.lock")
+        System.IO.File.WriteAllLines(deps, [| "nuget A"; "nuget B"; "group Other"; "nuget C" |])
+        System.IO.File.WriteAllLines(lock, [| "NUGET"; "  remote: https://api.nuget.org/v3/index.json"; "    Known (1.0)"
+                                              "GROUP Other"; "NUGET"; "  remote: https://api.nuget.org/v3/index.json"; "    Known (1.0)" |])
+
+        let ex = Assert.Throws<Exception>(fun () -> Dependencies(deps).Simplify(false))
+        let expected = "Package A from paket.dependencies not found in lock file." + Environment.NewLine
+                       + "\tPackage B from paket.dependencies not found in lock file."
+        ex.Message |> shouldEqual expected)
+
+[<Test>]
+let ``simplify dependency and reference files with a list-valued lookup``() =
+    let main = Constants.MainDependencyGroup
+    let a, b = PackageName "A", PackageName "B"
+    let lookup = Map.ofList [ (main, a), [ b ]; (main, b), [] ]
+    let deps = DependenciesFile.FromSource "nuget A\nnuget B"
+    let refs = ReferencesFile.FromLines [| "A"; "B" |]
+
+    Simplifier.simplifyDependenciesFile(deps, main, lookup, false)
+    |> Result.map (fun file -> file.Groups.[main].Packages |> List.map (fun p -> p.Name))
+    |> shouldEqual (Ok [ a ])
+    Simplifier.simplifyReferencesFile(refs, main, lookup, false)
+    |> Result.map (fun file -> file.Groups.[main].NugetPackages |> List.map (fun p -> p.Name))
+    |> shouldEqual (Ok [ a ])

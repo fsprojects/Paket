@@ -9,7 +9,6 @@ open PackageSources
 open System.Security.Cryptography
 open System.Text
 open System
-open Chessie.ErrorHandling
 open System.Xml
 open TestHelpers
 
@@ -94,7 +93,7 @@ let ``ignores disabled nuget feed from upstream`` () =
                 [ "MyGetDuality", ("https://www.myget.org/F/6416d9912a7c4d46bc983870fb440d25/", None) ]
                 |> Map.ofList }
     
-    let next = NugetConfig.GetConfigNode (FileInfo "NuGetConfig/ConfigWithDisabledFeedFromUpstream.xml") |> Trial.returnOrFail
+    let next = NugetConfig.GetConfigNode (FileInfo "NuGetConfig/ConfigWithDisabledFeedFromUpstream.xml") |> returnOrFail
     let overridden = NugetConfig.OverrideConfig upstream next
     overridden
     |> shouldEqual
