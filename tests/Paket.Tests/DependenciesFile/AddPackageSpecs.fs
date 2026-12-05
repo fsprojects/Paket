@@ -1008,6 +1008,28 @@ nuget NUnit"""
     |> shouldEqual (normalizeLineEndings expected)
 
 [<Test>]
+let ``should take the indentation of an indented group from a line other than a comment``() =
+    let config = """source https://www.nuget.org/api/v2
+
+group Build
+// tools of the build
+  source https://www.nuget.org/api/v2
+  nuget FAKE"""
+
+    let cfg = DependenciesFile.FromSource(config).Add(GroupName "Build", PackageName "NUnit","")
+
+    let expected = """source https://www.nuget.org/api/v2
+
+group Build
+// tools of the build
+  source https://www.nuget.org/api/v2
+  nuget FAKE
+  nuget NUnit"""
+
+    cfg.ToString()
+    |> shouldEqual (normalizeLineEndings expected)
+
+[<Test>]
 let ``should keep the indentation when replacing a package of an indented group``() =
     let config = """source https://www.nuget.org/api/v2
 

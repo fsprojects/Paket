@@ -86,7 +86,7 @@ type DependenciesFile(fileName,groups:Map<GroupName,DependenciesGroup>, textRepr
                 (0,Constants.MainDependencyGroup,0,textRepresentation.Count)
         firstLine,lastLine
 
-    /// The indentation of the first line of a named group that is not blank,
+    /// The indentation of the first line of a named group that is neither blank nor a comment,
     /// given to the lines added to that group; empty for the main group and for a new group.
     let groupIndentation groupName (textRepresentation:System.Collections.Generic.List<string>) =
         if groupName = Constants.MainDependencyGroup || not (groups.ContainsKey groupName) then
@@ -95,7 +95,7 @@ type DependenciesFile(fileName,groups:Map<GroupName,DependenciesGroup>, textRepr
             let firstGroupLine,lastGroupLine = findGroupBorders groupName textRepresentation
             seq { firstGroupLine .. min lastGroupLine (textRepresentation.Count - 1) }
             |> Seq.map (fun i -> textRepresentation.[i])
-            |> Seq.tryFind (String.IsNullOrWhiteSpace >> not)
+            |> Seq.tryFind (function DependenciesFileParser.Empty _ -> false | _ -> true)
             |> Option.map (fun line -> line.Substring(0, line.Length - line.TrimStart().Length))
             |> Option.defaultValue ""
 
