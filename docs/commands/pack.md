@@ -54,6 +54,22 @@ version requirements as specified in your [`paket.dependencies` file][depfile].
 The second command takes the currently resolved versions from your
 [`paket.lock` file][lockfile] and "locks" them to these specific versions.
 
+### Release notes
+
+Use `--release-notes` to pass release notes directly, or `--release-notes-file`
+to read a file in the format parsed by
+[`Fake.Core.ReleaseNotes`](https://v5.fake.build/apidocs/v5/fake-core-releasenotes.html):
+
+```markdown
+## 1.0.0 - 2024-01-01
+* Added a new feature.
+* Fixed a bug.
+```
+
+The release entry supplies the package notes. When `--version` is omitted,
+Paket also uses the version parsed from the file. Use `--version` to override
+that value.
+
 ### Symbol packages
 
 Visual Studio can be configured to download symbol/source versions of installed

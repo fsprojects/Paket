@@ -403,7 +403,7 @@ with
             | Symbols -> "create symbol and source packages in addition to library and content packages"
             | Include_Referenced_Projects -> "include symbols and source from referenced projects"
             | Project_Url _ -> "homepage URL for the package"
-            | Release_Notes_File _ -> "path to release notes file"
+            | Release_Notes_File _ -> "path to a Fake.Core.ReleaseNotes-formatted file; see https://v5.fake.build/apidocs/v5/fake-core-releasenotes.html"
 
 type PushArgs =
     | [<ExactlyOnce;MainCommand>] Package of path:string
