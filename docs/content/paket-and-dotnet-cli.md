@@ -124,6 +124,28 @@ If you want to use such variables, (e.g. specified in `Directory.Build.props`), 
 Be aware though that this might slow Paket restore process for solutions with many projects.
 To find out more check out [this issue](https://github.com/fsprojects/Paket/pull/3527).
 
+#### Package pruning
+
+With the .NET 10 SDK, NuGet leaves out of the restore the transitive packages that the framework provides, such as
+`System.Memory` on `net10.0`: this is
+[package pruning](https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files#prunepackagereference).
+It applies to the projects for .NET 10 or later, and to all the frameworks of a project as soon as one of them is .NET 10
+or later.
+
+Paket passes each package of `paket.lock` that the project uses to NuGet as a `PackageReference`, to pin its version.
+NuGet keeps a `PackageReference` in the restore, but uses none of its assets when the framework provides the package: the
+build takes the assemblies of the framework, as in a NuGet project. The transitive packages of `paket.lock` are still
+downloaded, though, and NuGetAudit still checks them. For the transitive packages, Paket adds NU1510 to the `NoWarn` of
+the `PackageReference`, so that NuGet doesn't warn that it is unnecessary. When NuGetAudit reports a vulnerability for a
+transitive package that the framework provides, add it to `paket.dependencies` with a version that has the fix, or
+suppress the advisory with `<NuGetAuditSuppress Include="<advisory URL>" />`, since the build doesn't use its assemblies.
+
+With central package management (`ManagePackageVersionsCentrally`), Paket writes no `PackageReference` for the transitive
+packages: NuGet resolves them itself, and prunes them.
+
+A package of `paket.references` that the framework provides still gets NU1510, as in a NuGet project: remove it from
+`paket.references`. NuGet doesn't warn when another framework of the project still needs the package, such as `net48`.
+
 ### Updating packages
 
 If you want to update packages you can use the
