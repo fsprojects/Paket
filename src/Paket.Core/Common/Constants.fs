@@ -52,20 +52,23 @@ module Environment =
         let isWindows =
             System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
                 System.Runtime.InteropServices.OSPlatform.Windows)
-        let homePath =
-            if isWindows then
-                let defaultPath = Environment.GetEnvironmentVariable("USERPROFILE")
-                if System.String.IsNullOrEmpty defaultPath then
-                    Environment.GetEnvironmentVariable("HOME")
-                else defaultPath
-            else Environment.GetEnvironmentVariable("HOME")
+        let home () =
+            let nonEmpty value = if System.String.IsNullOrEmpty value then None else Some value
+            let fromEnv name = nonEmpty (Environment.GetEnvironmentVariable name)
+            (if isWindows then fromEnv "USERPROFILE" |> Option.orElse (fromEnv "HOME") else fromEnv "HOME")
+            // Else the profile that .NET finds: on Unix, the home of the password database, as for root in a
+            // container that doesn't set HOME
+            |> Option.orElseWith (fun () ->
+                nonEmpty (System.Environment.GetFolderPath System.Environment.SpecialFolder.UserProfile))
+            |> Option.defaultWith (fun () ->
+                failwith "Could not determine the home folder of the user: set the HOME environment variable.")
         if isWindows then
             let res = Environment.GetEnvironmentVariable(envVar)
             if System.String.IsNullOrEmpty res then
-                System.IO.Path.Combine(homePath, monoPathSuffix)
+                System.IO.Path.Combine(home (), monoPathSuffix)
             else res
         else
-            System.IO.Path.Combine(homePath, monoPathSuffix)
+            System.IO.Path.Combine(home (), monoPathSuffix)
 
 let MainDependencyGroup = GroupName "Main"
 
