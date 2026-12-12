@@ -276,6 +276,21 @@ let private packageReferenceNoWarns msbuildArgs projectDir =
         |> List.sort
     paketPropsLoaded, noWarns
 
+[<Test>]
+let ``#4307 design-time builds suppress NU1510 for the transitive packages only``() =
+    let scenario = "i004307-nu1510-transitive"
+    use __ = prepareSdk scenario
+    let wd = (scenarioTempPath scenario) @@ "single"
+    directDotnet true "restore single.csproj" wd |> ignore
+
+    // In a design-time build, the PackageReference items come from the paket.props of the restore
+    packageReferenceNoWarns "single.csproj -p:DesignTimeBuild=true" wd
+    |> shouldEqual
+        ("true",
+         [ "PruningTest.Dependency", set [ "NU1510" ]
+           "PruningTest.Library", Set.empty
+           "System.Memory", set [ "NU1510" ] ])
+
 // multi.csproj gives all its PackageReference items NoWarn="NU1603" with an ItemDefinitionGroup
 let private noWarnsOfMulti =
     [ "PruningTest.Dependency", set [ "NU1510"; "NU1603" ]
@@ -293,6 +308,18 @@ let ``#4307 restore adds NU1510 to the NoWarn that the project gives the transit
         packageReferenceNoWarns (sprintf "multi.csproj -p:TargetFramework=%s" framework) wd
         |> snd
         |> shouldEqual noWarnsOfMulti
+
+[<Test>]
+let ``#4307 design-time builds add NU1510 to the NoWarn that the project gives the transitive packages``() =
+    let scenario = "i004307-nu1510-transitive"
+    use __ = prepareSdk scenario
+    let wd = (scenarioTempPath scenario) @@ "multi"
+    directDotnet true "restore multi.csproj" wd |> ignore
+
+    // In a design-time build, the PackageReference items come from the paket.props of the restore
+    for framework in [ "net8.0"; "net10.0" ] do
+        packageReferenceNoWarns (sprintf "multi.csproj -p:TargetFramework=%s -p:DesignTimeBuild=true" framework) wd
+        |> shouldEqual ("true", noWarnsOfMulti)
 
 // direct.csproj has System.Memory in its paket.references, and a ProjectReference to single.csproj, where it is transitive
 [<Test>]
