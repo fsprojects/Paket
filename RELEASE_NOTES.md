@@ -1,6 +1,7 @@
 #### Unreleased
 
 * fix: Paket no longer fails with "Value cannot be null. (Parameter 'path1')" outside Windows when `HOME` isn't set, as for `root` in some CI containers, nor on Windows when neither `USERPROFILE` nor `HOME` is set: it takes the home folder that .NET finds for the account, from the password database outside Windows, and fails asking to set `HOME` when there is none. An empty `HOME` counts as not set: with one, Paket created `.local/share/Nuget/Cache` in the current folder - https://github.com/fsprojects/Paket/issues/3791
+* fix: Paket merges the lines of `paket.references` that list the same package, as `Foo specific_version: false` then `Foo embed_interop_types: true`: it took only the settings of the last one, and the restore of an SDK-style project failed with "Package Foo is referenced more than once". When two lines set the same setting, the later line wins, except for the framework restrictions, which add up - https://github.com/fsprojects/Paket/issues/4329
 
 #### 12.0.1
 
