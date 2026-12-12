@@ -37,6 +37,14 @@
       "status": "open",
       "updated_at": "2026-11-01",
       "note": "Merged master 2026-11-06 (RELEASE_NOTES conflict); ReferencesFileSpecs 30 pass"
+    },
+    {
+      "issue": 4193,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4193-projectref-wildcard",
+      "status": "open",
+      "updated_at": "2026-12-12",
+      "note": "wildcard ProjectReference expansion; 11 InterProjectDependencySpecs pass. Build needs XDG_RUNTIME_DIR set and -p:NuGetAudit=false (NU1902)"
     }
   ],
   "checks": [],
