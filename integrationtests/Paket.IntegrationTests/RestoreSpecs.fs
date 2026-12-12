@@ -196,3 +196,116 @@ let ``Restore flows through import_targets false to PackageReference`` () =
     directDotnet false "restore" workingDir |> ignore
     let paketProps = workingDir @@ "obj" @@ sprintf "%s.fsproj.paket.props" projectName
     excludeAssetsForFSharpCore paketProps |> shouldEqual [|"build"; "buildMultitargeting"; "buildTransitive"|]
+
+/// integrationtests/Directory.Build.props adds a PackageReference to it in the projects of the scenarios
+let private isReferenceAssemblies (package: string) =
+    package.StartsWith "Microsoft.NETFramework.ReferenceAssemblies"
+
+/// The packages that NuGet restored for each framework of the project, as "ID/version"
+let private restoredPackages projectDir =
+    use assets = Text.Json.JsonDocument.Parse(File.ReadAllText(projectDir @@ "obj" @@ "project.assets.json"))
+    [ for target in assets.RootElement.GetProperty("targets").EnumerateObject() ->
+        target.Name,
+        [ for package in target.Value.EnumerateObject() do
+            if not (isReferenceAssemblies package.Name) then package.Name ]
+        |> List.sort ]
+    |> List.sort
+
+let private nu1510Warnings messages =
+    messages |> Seq.map OutputMsg.getMessage |> Seq.filter (fun msg -> msg.Contains "NU1510") |> Seq.toList
+
+/// The packages that NuGet received as a PackageReference for each framework of the project
+let private directDependencies projectDir =
+    use assets = Text.Json.JsonDocument.Parse(File.ReadAllText(projectDir @@ "obj" @@ "project.assets.json"))
+    [ for framework in assets.RootElement.GetProperty("project").GetProperty("frameworks").EnumerateObject() ->
+        framework.Name,
+        [ for package in framework.Value.GetProperty("dependencies").EnumerateObject() do
+            if not (isReferenceAssemblies package.Name) then package.Name ]
+        |> List.sort ]
+    |> List.sort
+
+// PruningTest.Library depends on System.Memory, which the framework provides on net10.0, and on PruningTest.Dependency
+[<Test>]
+let ``#4307 restore keeps the transitive packages that the framework provides without NU1510``() =
+    let scenario = "i004307-nu1510-transitive"
+    use __ = prepareSdk scenario
+    let wd = (scenarioTempPath scenario) @@ "single"
+
+    directDotnet true "restore single.csproj" wd |> nu1510Warnings |> shouldEqual []
+
+    directDependencies wd
+    |> shouldEqual [ "net10.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ] ]
+    restoredPackages wd
+    |> shouldEqual [ "net10.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ] ]
+
+[<Test>]
+let ``#4307 restore keeps the transitive packages that the framework provides without NU1510 in every framework``() =
+    let scenario = "i004307-nu1510-transitive"
+    use __ = prepareSdk scenario
+    let wd = (scenarioTempPath scenario) @@ "multi"
+
+    directDotnet true "restore multi.csproj" wd |> nu1510Warnings |> shouldEqual []
+
+    directDependencies wd
+    |> shouldEqual
+        [ "net10.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ]
+          "net8.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ] ]
+    restoredPackages wd
+    |> shouldEqual
+        [ "net10.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ]
+          "net8.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ] ]
+
+/// The property PaketPropsLoaded, and the codes of the NoWarn of each PackageReference item that CollectPackageReferences
+/// gives, as a set, as NuGet reads them
+let private packageReferenceNoWarns msbuildArgs projectDir =
+    let output =
+        directDotnet true (sprintf "msbuild %s -t:CollectPackageReferences -getItem:PackageReference -getProperty:PaketPropsLoaded" msbuildArgs) projectDir
+        |> Seq.map OutputMsg.getMessage
+        |> String.concat Environment.NewLine
+    use result = Text.Json.JsonDocument.Parse output
+    let paketPropsLoaded = result.RootElement.GetProperty("Properties").GetProperty("PaketPropsLoaded").GetString()
+    let noWarns =
+        [ for item in result.RootElement.GetProperty("Items").GetProperty("PackageReference").EnumerateArray() do
+            let package = item.GetProperty("Identity").GetString()
+            if not (isReferenceAssemblies package) then
+                let noWarn =
+                    match item.TryGetProperty "NoWarn" with
+                    | true, noWarn -> noWarn.GetString()
+                    | _ -> ""
+                package, noWarn.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries) |> Set.ofArray ]
+        |> List.sort
+    paketPropsLoaded, noWarns
+
+// multi.csproj gives all its PackageReference items NoWarn="NU1603" with an ItemDefinitionGroup
+let private noWarnsOfMulti =
+    [ "PruningTest.Dependency", set [ "NU1510"; "NU1603" ]
+      "PruningTest.Library", set [ "NU1603" ]
+      "System.Memory", set [ "NU1510"; "NU1603" ] ]
+
+[<Test>]
+let ``#4307 restore adds NU1510 to the NoWarn that the project gives the transitive packages``() =
+    let scenario = "i004307-nu1510-transitive"
+    use __ = prepareSdk scenario
+    let wd = (scenarioTempPath scenario) @@ "multi"
+    directDotnet true "restore multi.csproj" wd |> ignore
+
+    for framework in [ "net8.0"; "net10.0" ] do
+        packageReferenceNoWarns (sprintf "multi.csproj -p:TargetFramework=%s" framework) wd
+        |> snd
+        |> shouldEqual noWarnsOfMulti
+
+// direct.csproj has System.Memory in its paket.references, and a ProjectReference to single.csproj, where it is transitive
+[<Test>]
+let ``#4307 restore warns NU1510 for a package of paket.references that the framework provides``() =
+    let scenario = "i004307-nu1510-transitive"
+    use __ = prepareSdk scenario
+    let wd = (scenarioTempPath scenario) @@ "direct"
+
+    let warnings = directDotnet true "restore direct.csproj" wd |> nu1510Warnings
+
+    let isNu1510OfSystemMemory (msg: string) =
+        msg.Contains "direct.csproj : warning NU1510" && msg.Contains "System.Memory"
+    if not (List.exists isNu1510OfSystemMemory warnings) then
+        Assert.Fail(sprintf "expected NU1510 for System.Memory of direct.csproj, among the NU1510 warnings %A" warnings)
+    // The warnings of a referenced project end with the restored project in brackets
+    warnings |> List.filter (fun msg -> msg.Contains "single.csproj") |> shouldEqual []

@@ -1,0 +1,10 @@
+STORAGE: NONE
+RESTRICTION: || (== net10.0) (== net8.0)
+NUGET
+  remote: nuget_repo
+    PruningTest.Dependency (1.0.0)
+    PruningTest.Library (1.0.0)
+      PruningTest.Dependency (>= 1.0)
+      System.Memory (>= 4.6.3)
+  remote: https://api.nuget.org/v3/index.json
+    System.Memory (4.6.3)

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+  </PropertyGroup>
+  <!-- A default NoWarn for all the PackageReference items, to which Paket adds NU1510 for the transitive packages -->
+  <ItemDefinitionGroup>
+    <PackageReference>
+      <NoWarn>NU1603</NoWarn>
+    </PackageReference>
+  </ItemDefinitionGroup>
+  <Import Project="..\.paket\Paket.Restore.targets" />
+</Project>
