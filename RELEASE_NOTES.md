@@ -1,5 +1,7 @@
 #### Unreleased
 
+* fix: Paket no longer fails with "Value cannot be null. (Parameter 'path1')" outside Windows when `HOME` isn't set, as for `root` in some CI containers, nor on Windows when neither `USERPROFILE` nor `HOME` is set: it takes the home folder that .NET finds for the account, from the password database outside Windows, and fails asking to set `HOME` when there is none. An empty `HOME` counts as not set: with one, Paket created `.local/share/Nuget/Cache` in the current folder - https://github.com/fsprojects/Paket/issues/3791
+
 #### 12.0.1
 
 * deps(BREAKING): Replace Chessie with FsToolkit.ErrorHandling in Paket.Core. Recompile callers of affected APIs and replace Chessie patterns and helpers with F# `Ok` and `Error`. `CredsMigrationMode.Parse` returns one error, and `LockFile.GetPackageHullSafe` returns a list of errors - https://github.com/fsprojects/Paket/pull/4513

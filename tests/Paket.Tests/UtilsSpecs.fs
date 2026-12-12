@@ -117,6 +117,19 @@ let proxyEnvVar (name: string) value =
             (lower :> IDisposable).Dispose()
             (upper :> IDisposable).Dispose() }
 
+[<TestCase(null)>]
+[<TestCase("")>]
+let ``GetFolderPath takes the profile that .NET finds when neither HOME nor USERPROFILE has a value``(home: string) =
+    use _home = new DisposableEnvVar("HOME", home)
+    use _userProfile = new DisposableEnvVar("USERPROFILE")
+    use _appData = new DisposableEnvVar("APPDATA")
+    // On Unix, .NET reads the password database, as for root in a container that doesn't set HOME
+    let profile = Environment.GetFolderPath Environment.SpecialFolder.UserProfile
+    Constants.Environment.GetFolderPath Constants.Environment.SpecialFolder.UserProfile
+    |> shouldEqual profile
+    Constants.Environment.GetFolderPath Constants.Environment.SpecialFolder.ApplicationData
+    |> shouldEqual (Path.Combine(profile, ".config"))
+
 [<Test>]
 let ``disposable env var should set value``() =
     let name = Guid.NewGuid().ToString()
