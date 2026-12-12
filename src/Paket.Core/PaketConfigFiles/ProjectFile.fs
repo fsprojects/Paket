@@ -1459,8 +1459,25 @@ module ProjectFile =
                     | Some projectGuid when String.IsNullOrWhiteSpace projectGuid |> not -> Some (Guid.Parse projectGuid)
                     | _ -> None }
 
+            // MSBuild allows wildcards in the file name of a project reference
+            let expandWildcard (path: string) =
+                let fileName = Path.GetFileName path
+                if fileName.IndexOfAny [| '*'; '?' |] < 0 then [ path ] else
+                let dir = Path.GetDirectoryName path
+                let fullDir =
+                    if String.IsNullOrEmpty dir then FileInfo(normalizePath project.FileName).Directory.FullName
+                    elif Path.IsPathRooted dir then dir
+                    else Path.Combine(FileInfo(normalizePath project.FileName).Directory.FullName, dir)
+                if not (Directory.Exists fullDir) then [] else
+                Directory.GetFiles(fullDir, fileName)
+                |> Array.sort
+                |> Array.map (fun f -> Path.Combine(dir, Path.GetFileName f))
+                |> Array.toList
+
             match optPath with
-            | Some path -> yield makePathNode path
+            | Some path ->
+                for p in expandWildcard path do
+                    yield makePathNode p
             | None -> () ]
 
     let replaceNuGetPackagesFile project =
