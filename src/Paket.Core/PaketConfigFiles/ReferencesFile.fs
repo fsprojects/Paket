@@ -60,6 +60,26 @@ type ReferencesFile =
             let parts = line.Split(' ')
             { Name = PackageName parts.[0]
               Settings = InstallSettings.Parse(line.Replace(parts.[0],"")) }
+        // merges the settings of a repeated line of a package into those of its earlier lines:
+        // the later line wins for a setting that both set. The framework restrictions add up,
+        // where InstallSettings.(+) would intersect them, so that lines that each restrict the
+        // package to other frameworks reference it for all of them. The excludes and aliases of
+        // all the lines are kept
+        let mergeRepeatedLine (earlier: InstallSettings) (later: InstallSettings) =
+            let merged = later + earlier
+            { merged with
+                FrameworkRestrictions =
+                    match earlier.FrameworkRestrictions, later.FrameworkRestrictions with
+                    | ExplicitRestriction FrameworkRestriction.HasNoRestriction, restrictions
+                    | restrictions, ExplicitRestriction FrameworkRestriction.HasNoRestriction -> restrictions
+                    | ExplicitRestriction e, ExplicitRestriction l ->
+                        ExplicitRestriction (FrameworkRestriction.combineRestrictionsWithOr e l)
+                    | _, restrictions -> restrictions
+                EmbedInteropTypes = later.EmbedInteropTypes ++ earlier.EmbedInteropTypes
+                GenerateLoadScripts = later.GenerateLoadScripts ++ earlier.GenerateLoadScripts
+                Simplify = later.Simplify ++ earlier.Simplify
+                Excludes = earlier.Excludes @ later.Excludes
+                Aliases = Map.fold (fun aliases k v -> Map.add k v aliases) earlier.Aliases later.Aliases }
 
         let groups =
             groupedLines
@@ -72,28 +92,28 @@ type ReferencesFile =
                         |> List.partition isSingleFile
 
                     let nugetPackages =
-                        let packages = System.Collections.Generic.List<PackageInstallSettings>()
-                        for line in nugetLines do
-                            match line with
-                            | x when x.StartsWith "exclude " ->
-                                if packages.Count = 0 then
-                                    failwithf "No package defined for '%s'." line
-                                let p = packages.[packages.Count-1]
-                                let e = line.Substring(7).Trim()
-                                packages.[packages.Count-1] <- { p with Settings = { p.Settings with Excludes = p.Settings.Excludes @ [e] }}
-                            | x when x.StartsWith "alias " ->
-                                if packages.Count = 0 then
-                                    failwithf "No package defined for '%s'." line
-                                let p = packages.[packages.Count-1]
-                                let all = line.Substring(5).Trim()
+                        nugetLines
+                        // one entry per package line, the last one first: the exclude and alias lines apply to it
+                        |> List.fold (fun (packages: PackageInstallSettings list) line ->
+                            match line, packages with
+                            | (String.RemovePrefix "exclude " _ | String.RemovePrefix "alias " _), [] ->
+                                failwithf "No package defined for '%s'." line
+                            | String.RemovePrefix "exclude " e, p :: rest ->
+                                { p with Settings = { p.Settings with Excludes = p.Settings.Excludes @ [e.Trim()] }} :: rest
+                            | String.RemovePrefix "alias " all, p :: rest ->
+                                let all = all.Trim()
                                 let parts = all.Split(' ')
                                 if parts.Length < 2 then
                                     failwithf "Incorrect alias definition '%s'." line
                                 let e = parts.[0]
                                 let alias = all.Substring(e.Length).TrimStart()
-                                packages.[packages.Count-1] <- { p with Settings = { p.Settings with Aliases = Map.add e alias p.Settings.Aliases }}
-                            | _-> packages.Add(parsePackageInstallSettings line)
-                        packages |> Seq.toList
+                                { p with Settings = { p.Settings with Aliases = Map.add e alias p.Settings.Aliases }} :: rest
+                            | _ -> parsePackageInstallSettings line :: packages) []
+                        |> List.rev
+                        // repeated lines for one package (e.g. one setting per line) are merged
+                        |> List.groupBy (fun p -> p.Name)
+                        |> List.map (fun (_, lines) ->
+                            lines |> List.reduce (fun earlier later -> { later with Settings = mergeRepeatedLine earlier.Settings later.Settings }))
 
                     let remoteFiles =
                         remoteLines

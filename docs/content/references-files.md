@@ -89,6 +89,10 @@ DotNetZip framework: >= net45
 FSharp.Core redirects: on
 ```
 
+The lines that list the same package, as `Newtonsoft.Json` above, are merged. When
+two of them set the same setting, the later line wins, except for the framework
+restrictions, which add up: the package is referenced for the frameworks of both lines.
+
 ## Adding support for COM interop DLL
 Follows the same syntax as the previous one:
 `PkgName embed_interop_types: true`

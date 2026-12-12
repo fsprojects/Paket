@@ -25,7 +25,127 @@ let ``should parse lines correctly``() =
     refFile.RemoteFiles.Head.Link |> shouldEqual ReferencesFile.DefaultLink
 
 [<Test>]
-let ``should serialize itself correctly``() = 
+let ``should merge settings of repeated package lines``() =
+    let lines = toLines """
+Microsoft.Office.Interop.Outlook specific_version: false
+Microsoft.Office.Interop.Outlook embed_interop_types: true
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    refFile.NugetPackages.Length |> shouldEqual 1
+    refFile.NugetPackages.Head.Settings.SpecificVersion |> shouldEqual (Some false)
+    refFile.NugetPackages.Head.Settings.EmbedInteropTypes |> shouldEqual (Some true)
+
+[<Test>]
+let ``should apply exclude and alias lines to the package of a repeated line``() =
+    let lines = toLines """
+PackageA
+PackageB
+PackageA copy_local: false
+  exclude A1.dll
+  alias A1.dll Alias1
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    refFile.NugetPackages |> List.map (fun p -> p.Name) |> shouldEqual [PackageName "PackageA"; PackageName "PackageB"]
+    let packageA = refFile.NugetPackages.[0].Settings
+    packageA.CopyLocal |> shouldEqual (Some false)
+    packageA.Excludes |> shouldEqual ["A1.dll"]
+    packageA.Aliases |> shouldEqual (Map.ofList ["A1.dll", "Alias1"])
+    let packageB = refFile.NugetPackages.[1].Settings
+    packageB.Excludes |> shouldEqual []
+    packageB.Aliases |> shouldEqual Map.empty
+
+[<Test>]
+let ``should keep embed_interop_types, simplify and generate_load_scripts of either repeated package line``() =
+    let lines = toLines """
+PackageA copy_local: false
+PackageA simplify: false, generate_load_scripts: true, embed_interop_types: true
+PackageB simplify: false, generate_load_scripts: true, embed_interop_types: true
+PackageB copy_local: false
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    refFile.NugetPackages.Length |> shouldEqual 2
+    for p in refFile.NugetPackages do
+        p.Settings.CopyLocal |> shouldEqual (Some false)
+        p.Settings.Simplify |> shouldEqual (Some false)
+        p.Settings.GenerateLoadScripts |> shouldEqual (Some true)
+        p.Settings.EmbedInteropTypes |> shouldEqual (Some true)
+
+[<Test>]
+let ``should take the setting of the later line when repeated package lines conflict``() =
+    let lines = toLines """
+PackageA copy_local: false, specific_version: true
+PackageA copy_local: true
+PackageA specific_version: false
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    refFile.NugetPackages.Length |> shouldEqual 1
+    refFile.NugetPackages.Head.Settings.CopyLocal |> shouldEqual (Some true)
+    refFile.NugetPackages.Head.Settings.SpecificVersion |> shouldEqual (Some false)
+
+[<Test>]
+let ``should reference a repeated package for the frameworks of all its lines``() =
+    let lines = toLines """
+PackageA framework: net45
+PackageA framework: net461
+PackageB restriction: == net45
+PackageB restriction: == net46
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    refFile.NugetPackages.Length |> shouldEqual 2
+    let referencedFor (p: PackageInstallSettings) =
+        [ FrameworkVersion.V4_5; FrameworkVersion.V4_6; FrameworkVersion.V4_6_1 ]
+        |> List.filter (fun v ->
+            isTargetMatchingRestrictions
+                (getExplicitRestriction p.Settings.FrameworkRestrictions,
+                 TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetFramework v)))
+    referencedFor refFile.NugetPackages.[0] |> shouldEqual [ FrameworkVersion.V4_5; FrameworkVersion.V4_6_1 ]
+    referencedFor refFile.NugetPackages.[1] |> shouldEqual [ FrameworkVersion.V4_5; FrameworkVersion.V4_6 ]
+
+[<Test>]
+let ``should keep the framework restriction of a package when a repeated line sets none``() =
+    let lines = toLines """
+PackageA framework: net45
+PackageA copy_local: false
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    refFile.NugetPackages.Length |> shouldEqual 1
+    refFile.NugetPackages.Head.Settings.CopyLocal |> shouldEqual (Some false)
+    refFile.NugetPackages.Head.Settings.FrameworkRestrictions
+    |> shouldEqual (InstallSettings.Parse("framework: net45").FrameworkRestrictions)
+
+[<Test>]
+let ``should merge repeated package lines with a nuget prefix or another letter case``() =
+    let lines = toLines """
+PackageA copy_local: false
+nuget PackageA specific_version: false
+packagea import_targets: false
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    refFile.NugetPackages.Length |> shouldEqual 1
+    let settings = refFile.NugetPackages.Head.Settings
+    settings.CopyLocal |> shouldEqual (Some false)
+    settings.SpecificVersion |> shouldEqual (Some false)
+    settings.ImportTargets |> shouldEqual (Some false)
+
+[<Test>]
+let ``should keep the excludes and aliases of a package when its line is repeated``() =
+    let lines = toLines """
+PackageA
+  exclude A1.dll
+  alias A1.dll Alias1
+PackageB
+PackageA copy_local: false
+  exclude A2.dll
+"""
+    let refFile = ReferencesFile.FromLines(lines).Groups.[Constants.MainDependencyGroup]
+    let packageA = refFile.NugetPackages.Head
+    packageA.Name |> shouldEqual (PackageName "PackageA")
+    packageA.Settings.CopyLocal |> shouldEqual (Some false)
+    packageA.Settings.Excludes |> shouldEqual ["A1.dll"; "A2.dll"]
+    packageA.Settings.Aliases |> shouldEqual (Map.ofList ["A1.dll", "Alias1"])
+
+[<Test>]
+let ``should serialize itself correctly``() =
     let refFile = 
         {FileName = ""; 
          Groups = 
