@@ -1,5 +1,7 @@
 #### Unreleased
 
+* fix: Expand wildcards in `ProjectReference` includes instead of warning about a broken project dependency - https://github.com/fsprojects/Paket/issues/4193
+
 #### 12.0.1
 
 * deps(BREAKING): Replace Chessie with FsToolkit.ErrorHandling in Paket.Core. Recompile callers of affected APIs and replace Chessie patterns and helpers with F# `Ok` and `Error`. `CredsMigrationMode.Parse` returns one error, and `LockFile.GetPackageHullSafe` returns a list of errors - https://github.com/fsprojects/Paket/pull/4513

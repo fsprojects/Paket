@@ -87,3 +87,18 @@ let ``should return Name based on Include if not set for dependencies in Project
     proj.Value.GetInterProjectDependencies()
     |> List.map (fun p -> p.Name)
     |> shouldEqual [Some "Paket"; Some "Paket.Core"]
+
+[<Test>]
+let ``should expand wildcards in ProjectReference includes``() =
+    let dir = IO.Path.Combine(IO.Path.GetTempPath(), "paket-wildcard-" + Guid.NewGuid().ToString("N"))
+    IO.Directory.CreateDirectory(IO.Path.Combine(dir, "src")) |> ignore
+    IO.File.WriteAllText(IO.Path.Combine(dir, "src", "A.csproj"), "<Project />")
+    IO.File.WriteAllText(IO.Path.Combine(dir, "src", "B.csproj"), "<Project />")
+    let projFile = IO.Path.Combine(dir, "Tests.csproj")
+    IO.File.WriteAllText(projFile, """<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="src/*.csproj" /></ItemGroup></Project>""")
+    try
+        ProjectFile.TryLoad(projFile).Value.GetInterProjectDependencies()
+        |> List.map (fun p -> IO.Path.GetFileName p.Path)
+        |> shouldEqual ["A.csproj"; "B.csproj"]
+    finally
+        IO.Directory.Delete(dir, true)
