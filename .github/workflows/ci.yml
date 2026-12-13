@@ -11,6 +11,19 @@ on:
       - master
 
 jobs:
+  format:
+    name: Formatting
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Restore the .NET tools
+        run: dotnet tool restore
+      - name: Check the formatting
+        run: dotnet fantomas --check .
+
   linux:
     name: Linux (.NET)
     runs-on: ubuntu-26.04
