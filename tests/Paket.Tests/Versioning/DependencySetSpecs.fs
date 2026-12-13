@@ -350,6 +350,29 @@ let ``filtered with Between restriction should filter non-matching`` () =
     )
     |> shouldEqual expected
 
+[<TestCase("net6.0-windows")>]
+[<TestCase("net8.0-windows")>]
+[<TestCase("net8.0-windows8.0")>]
+[<TestCase("net9.0-windows")>]
+[<TestCase("net10.0-windows")>]
+[<TestCase("net11.0-windows")>]
+[<TestCase("net10.0-windows10.0.19041.0")>]
+let ``filtered with a Windows framework should keep a netstandard dependency`` (framework: string) =
+    let profile =
+        (PlatformMatching.forceExtractPlatforms framework).ToTargetProfile false
+        |> Option.get
+
+    let dependencies =
+        Set.singleton (
+            PackageName("P1"),
+            VersionRequirement.AllReleases,
+            ExplicitRestriction(FrameworkRestriction.AtLeast(DotNetStandard(DotNetStandardVersion.V2_0)))
+        )
+
+    dependencies
+    |> DependencySetFilter.filterByRestrictions (ExplicitRestriction(FrameworkRestriction.ExactlyPlatform profile))
+    |> shouldEqual dependencies
+
 [<Test>]
 [<Ignore "Probably a bug in addFrameworkRestrictionsToDependencies, but in practice its probably good enough ignoring for now.">]
 let ``should optimize ZendeskApi_v2 `` () =

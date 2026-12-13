@@ -2386,6 +2386,8 @@ module KnownTargetProfiles =
         |> List.map (DotNet8WithOs >> TargetProfile.SinglePlatform)
 
     let DotNet8WindowsVersions = [
+        Net8WindowsVersion.V7_0
+        Net8WindowsVersion.V8_0
         Net8WindowsVersion.V10_0_17763_0
         Net8WindowsVersion.V10_0_18362_0
         Net8WindowsVersion.V10_0_19041_0
