@@ -41,6 +41,16 @@ let ``Check that lists are updated`` () =
         checkListEx tagReader cases l
 
     checkList KnownTargetProfiles.DotNetFrameworkVersions
+    checkList KnownTargetProfiles.DotNet11OperatingSystems
+    checkList KnownTargetProfiles.DotNet11WindowsVersions
+    checkList KnownTargetProfiles.DotNet10OperatingSystems
+    checkList KnownTargetProfiles.DotNet10WindowsVersions
+    checkList KnownTargetProfiles.DotNet9OperatingSystems
+    checkList KnownTargetProfiles.DotNet9WindowsVersions
+    checkList KnownTargetProfiles.DotNet8OperatingSystems
+    checkList KnownTargetProfiles.DotNet8WindowsVersions
+    checkList KnownTargetProfiles.DotNet7OperatingSystems
+    checkList KnownTargetProfiles.DotNet7WindowsVersions
     checkList KnownTargetProfiles.DotNet6OperatingSystems
     checkList KnownTargetProfiles.DotNet6WindowsVersions
     checkList KnownTargetProfiles.DotNet5OperatingSystems
