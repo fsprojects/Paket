@@ -578,3 +578,47 @@ Newtonsoft.Json
         |> checkContainsPackageRefs [ "Newtonsoft.Json","11.0.2" ] 
     | l ->
         Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
+
+[<Test>]
+let ``should add NU1510 to the NoWarn of the transitive packages of the props file for design mode``() =
+
+    let lockFile = """NUGET
+  remote: https://api.nuget.org/v3/index.json
+    Argu (4.2.1)
+      FSharp.Core (>= 3.1.2)
+    FSharp.Core (3.1.2.5)
+"""
+
+    let refFileContent = """
+Argu
+"""
+
+    let lockFile = LockFile.Parse("", toLines lockFile)
+
+    let refFile = ReferencesFile.FromLines(toLines refFileContent)
+
+    let packages =
+        [ for kv in refFile.Groups do
+            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup ]
+
+    let outPath = System.IO.Path.GetTempFileName()
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
+
+    // %(NoWarn) keeps the NoWarn that the item has, such as the default of an ItemDefinitionGroup of the project
+    let noWarn =
+        doc.Root.Descendants(xname "PackageReference")
+        |> Seq.map (fun x ->
+            x.Attribute(XName.Get "Include").Value,
+            x.Elements(xname "NoWarn")
+            |> Seq.map (fun e -> e.Attribute(XName.Get "Condition").Value, e.Value)
+            |> Seq.toList)
+        |> Seq.toList
+
+    noWarn
+    |> List.sort
+    |> shouldEqual
+        [ "Argu", []
+          "FSharp.Core", [ " '%(NoWarn)' != '' ", "%(NoWarn);NU1510"; " '%(NoWarn)' == '' ", "NU1510" ] ]

@@ -1,0 +1,8 @@
+source nuget_repo
+source https://api.nuget.org/v3/index.json
+
+storage: none
+framework: net8.0, net10.0
+
+nuget PruningTest.Library
+nuget System.Memory

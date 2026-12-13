@@ -271,10 +271,22 @@
 				<Aliases Condition=" %(PaketReferencesFileLinesInfo.Aliases) != ''">%(PaketReferencesFileLinesInfo.Aliases)</Aliases>
 				<Publish Condition=" '$(PackAsTool)' == 'true' ">true</Publish>
 				<AllowExplicitVersion>true</AllowExplicitVersion>
+				<PaketTransitive Condition=" '%(PaketReferencesFileLinesInfo.Reference)' == 'Transitive' ">true</PaketTransitive>
 			</PackageReference>
 			<PackageVersion Condition="('$(ManagePackageVersionsCentrally)' != 'true' Or '%(PaketReferencesFileLinesInfo.Reference)' == 'Direct') AND ('%(PaketReferencesFileLinesInfo.ReferenceCondition)' == 'true' Or $(%(PaketReferencesFileLinesInfo.ReferenceCondition)) == 'true')" Include="%(PaketReferencesFileLinesInfo.PackageName)">
 				<Version>%(PaketReferencesFileLinesInfo.PackageVersion)</Version>
 			</PackageVersion>
+		</ItemGroup>
+
+		<!-- NU1510 says that NuGet would have pruned the package. Paket writes a PackageReference for a transitive package
+		     to pin the version of paket.lock, so the warning only fits the packages of paket.references. NU1510 is added to
+		     the NoWarn of the item, which may have one from an ItemDefinitionGroup of the project: this takes a second step,
+		     as %(NoWarn) can't be read in the PackageReference above, which batches over PaketReferencesFileLinesInfo. -->
+		<ItemGroup Condition="($(DesignTimeBuild) != true OR '$(PaketPropsLoaded)' != 'true') AND '@(PaketReferencesFileLines)' != '' " >
+			<PackageReference Condition=" '%(PackageReference.PaketTransitive)' == 'true' ">
+				<NoWarn Condition=" '%(PackageReference.NoWarn)' != '' ">%(PackageReference.NoWarn);NU1510</NoWarn>
+				<NoWarn Condition=" '%(PackageReference.NoWarn)' == '' ">NU1510</NoWarn>
+			</PackageReference>
 		</ItemGroup>
 
 		<PropertyGroup>

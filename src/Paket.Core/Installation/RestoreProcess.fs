@@ -379,6 +379,13 @@ let createPaketPropsFile (lockFile:LockFile) (cliTools:ResolvedPackage seq) (ref
                          match combineCopyLocal p.Settings packageSettings with
                          | Some true -> yield sprintf """            <PrivateAssets>All</PrivateAssets>"""
                          | _ -> ()
+                         // As in Paket.Restore.targets: a transitive package gets a PackageReference to pin the version of
+                         // paket.lock, so the NU1510 of NuGet, which says that it would have pruned it, doesn't fit.
+                         // %(NoWarn) is the value of the item so far, with the default of an ItemDefinitionGroup of the
+                         // project: NU1510 is added to it, without a leading ';' when it is empty.
+                         if not (allDirectPackages.Contains p.Name) then
+                            yield """            <NoWarn Condition=" '%(NoWarn)' != '' ">%(NoWarn);NU1510</NoWarn>"""
+                            yield """            <NoWarn Condition=" '%(NoWarn)' == '' ">NU1510</NoWarn>"""
                          yield """        </PackageReference>"""])
                 let packageVersions =
                     packages
