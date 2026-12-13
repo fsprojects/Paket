@@ -6,7 +6,8 @@ open FsUnit
 open TestHelpers
 open Paket.Domain
 
-let lockFile = """NUGET
+let lockFile =
+    """NUGET
   remote: https://www.nuget.org/api/v2
   specs:
     Castle.Windsor (2.1)
@@ -19,7 +20,7 @@ let lockFile = """NUGET
     Rx-Main (2.0)"""
 
 [<Test>]
-let ``should parse lock file``() = 
+let ``should parse lock file`` () =
     let lockFile = LockFileParser.Parse(toLines lockFile) |> List.head
     let packages = List.rev lockFile.Packages
     packages.Length |> shouldEqual 6
@@ -32,11 +33,15 @@ let ``should parse lock file``() =
     packages.[1].Source |> shouldEqual PackageSources.DefaultNuGetSource
     packages.[1].Name |> shouldEqual (PackageName "Castle.Windsor-log4net")
     packages.[1].Version |> shouldEqual (SemVer.Parse "3.3")
-    
-    packages.[4].Source |> shouldEqual (PackageSources.PackageSource.NuGetV2Source "http://nuget.org/api/v3")
+
+    packages.[4].Source
+    |> shouldEqual (PackageSources.PackageSource.NuGetV2Source "http://nuget.org/api/v3")
+
     packages.[4].Name |> shouldEqual (PackageName "Rx-Core")
     packages.[4].Version |> shouldEqual (SemVer.Parse "2.1")
 
-    packages.[5].Source |> shouldEqual (PackageSources.PackageSource.NuGetV2Source "http://nuget.org/api/v3")
+    packages.[5].Source
+    |> shouldEqual (PackageSources.PackageSource.NuGetV2Source "http://nuget.org/api/v3")
+
     packages.[5].Name |> shouldEqual (PackageName "Rx-Main")
     packages.[5].Version |> shouldEqual (SemVer.Parse "2.0")

@@ -81,7 +81,8 @@ dependencies.GetDirectDependenciesForPackage(Domain.GroupName "Main", "FSharp.Co
 // [fsi:  ...]
 
 // List all usages of a package in Paket.
-let paketDependencies = Dependencies.Locate(System.IO.Path.Combine(__SOURCE_DIRECTORY__,".."))
+let paketDependencies =
+    Dependencies.Locate(System.IO.Path.Combine(__SOURCE_DIRECTORY__, ".."))
 // [fsi:found: D:\code\Paket\paket.dependencies]
 paketDependencies.FindReferencesFor "UnionArgParser"
 // [fsi:val it : string list = ["D:\code\Paket\src\Paket\Paket.fsproj"]]

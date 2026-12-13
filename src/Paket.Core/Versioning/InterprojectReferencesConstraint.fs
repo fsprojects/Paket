@@ -1,4 +1,5 @@
 module Paket.InterprojectReferencesConstraint
+
 open Paket
 
 /// Constraints template for interproject references
@@ -8,14 +9,16 @@ type InterprojectReferencesConstraint =
     | KeepMajor
     | KeepMinor
     | KeepPatch
-with
-    static member Parse = function
+
+    static member Parse =
+        function
         | "min" -> Some Min
         | "fix" -> Some Fix
         | "keep-major" -> Some KeepMajor
         | "keep-minor" -> Some KeepMinor
         | "keep-patch" -> Some KeepPatch
         | _ -> None
+
     member this.CreateVersionRequirements v =
         match this with
         | Min -> Minimum v
@@ -30,6 +33,7 @@ with
                 BuildMetaData = ""
                 Original = None
             }
+
             VersionRange.Between(v, nextMajor)
         | KeepMinor ->
             let nextMinor = {
@@ -41,6 +45,7 @@ with
                 BuildMetaData = ""
                 Original = None
             }
+
             VersionRange.Between(v, nextMinor)
 
         | KeepPatch ->
@@ -53,4 +58,5 @@ with
                 BuildMetaData = ""
                 Original = None
             }
+
             VersionRange.Between(v, nextPatch)

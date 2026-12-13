@@ -6,8 +6,9 @@ open NUnit.Framework
 open Paket.Domain
 
 [<Test>]
-let ``should serialize core info``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should serialize core info`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Tests</id>
     <version>1.0.0.0</version>
@@ -16,21 +17,24 @@ let ``should serialize core info``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Tests"
-          Version = SemVer.Parse "1.0.0.0" |> Some
-          Authors = [ "Two"; "Authors" ]
-          Description = "A description"
-          Symbols = false }
-    
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Tests"
+        Version = SemVer.Parse "1.0.0.0" |> Some
+        Authors = [ "Two"; "Authors" ]
+        Description = "A description"
+        Symbols = false
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, OptionalPackagingInfo.Empty)
+
     doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 [<Test>]
-let ``should serialize dependencies``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should serialize dependencies`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Tests</id>
     <version>1.0.0.0</version>
@@ -44,33 +48,39 @@ let ``should serialize dependencies``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Tests"
-          Version = SemVer.Parse "1.0.0.0" |> Some
-          Authors = [ "Two"; "Authors" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Tests"
+        Version = SemVer.Parse "1.0.0.0" |> Some
+        Authors = [ "Two"; "Authors" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
             Tags = [ "f#"; "rules" ]
-            DependencyGroups =
-                [
-                   { Framework = None
-                     Dependencies =
-                        [ PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
-                          PackageName "xUnit", VersionRequirement.Parse "2.0" ] }
-                ] }
-    
+            DependencyGroups = [
+                {
+                    Framework = None
+                    Dependencies = [
+                        PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
+                        PackageName "xUnit", VersionRequirement.Parse "2.0"
+                    ]
+                }
+            ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
-    doc.ToString() 
+
+    doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 
 [<Test>]
-let ``#913 should serialize dependencies by group``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``#913 should serialize dependencies by group`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Tests</id>
     <version>1.0.0.0</version>
@@ -86,32 +96,38 @@ let ``#913 should serialize dependencies by group``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Tests"
-          Version = SemVer.Parse "1.0.0.0" |> Some
-          Authors = [ "Two"; "Authors" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Tests"
+        Version = SemVer.Parse "1.0.0.0" |> Some
+        Authors = [ "Two"; "Authors" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
             Tags = [ "f#"; "rules" ]
-            DependencyGroups =
-              [
-                { Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V3_5))
-                  Dependencies =
-                    [ PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
-                      PackageName "xUnit", VersionRequirement.Parse "2.0" ] }
-              ] }
-    
+            DependencyGroups = [
+                {
+                    Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V3_5))
+                    Dependencies = [
+                        PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
+                        PackageName "xUnit", VersionRequirement.Parse "2.0"
+                    ]
+                }
+            ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
-    doc.ToString() 
+
+    doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 [<Test>]
-let ``#913 should serialize dependencies by group with 2 group``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``#913 should serialize dependencies by group with 2 group`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Tests</id>
     <version>1.0.0.0</version>
@@ -131,36 +147,45 @@ let ``#913 should serialize dependencies by group with 2 group``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Tests"
-          Version = SemVer.Parse "1.0.0.0" |> Some
-          Authors = [ "Two"; "Authors" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Tests"
+        Version = SemVer.Parse "1.0.0.0" |> Some
+        Authors = [ "Two"; "Authors" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
             Tags = [ "f#"; "rules" ]
-            DependencyGroups =
-              [
-                { Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V3_5))
-                  Dependencies =
-                    [ PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
-                      PackageName "xUnit", VersionRequirement.Parse "2.0" ] }
-                { Framework = Some(FrameworkIdentifier.DotNetStandard(DotNetStandardVersion.V1_3))
-                  Dependencies =
-                    [ PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
-                      PackageName "xUnit", VersionRequirement.Parse "2.0" ] }
-              ] }
-    
+            DependencyGroups = [
+                {
+                    Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V3_5))
+                    Dependencies = [
+                        PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
+                        PackageName "xUnit", VersionRequirement.Parse "2.0"
+                    ]
+                }
+                {
+                    Framework = Some(FrameworkIdentifier.DotNetStandard(DotNetStandardVersion.V1_3))
+                    Dependencies = [
+                        PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
+                        PackageName "xUnit", VersionRequirement.Parse "2.0"
+                    ]
+                }
+            ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
-    doc.ToString() 
+
+    doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 [<Test>]
-let ``should serialize dependencies by group with empty group``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should serialize dependencies by group with empty group`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Tests</id>
     <version>1.0.0.0</version>
@@ -177,34 +202,42 @@ let ``should serialize dependencies by group with empty group``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Tests"
-          Version = SemVer.Parse "1.0.0.0" |> Some
-          Authors = [ "Two"; "Authors" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Tests"
+        Version = SemVer.Parse "1.0.0.0" |> Some
+        Authors = [ "Two"; "Authors" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
             Tags = [ "f#"; "rules" ]
-            DependencyGroups =
-              [
-                { Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V4_6_1))
-                  Dependencies = [] }
-                { Framework = Some(FrameworkIdentifier.DotNetStandard(DotNetStandardVersion.V1_3))
-                  Dependencies =
-                    [ PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
-                      PackageName "xUnit", VersionRequirement.Parse "2.0" ] }
-              ] }
-    
+            DependencyGroups = [
+                {
+                    Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V4_6_1))
+                    Dependencies = []
+                }
+                {
+                    Framework = Some(FrameworkIdentifier.DotNetStandard(DotNetStandardVersion.V1_3))
+                    Dependencies = [
+                        PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
+                        PackageName "xUnit", VersionRequirement.Parse "2.0"
+                    ]
+                }
+            ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
-    doc.ToString() 
+
+    doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 [<Test>]
-let ``should serialize dependencies with global group``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should serialize dependencies with global group`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Tests</id>
     <version>1.0.0.0</version>
@@ -224,38 +257,47 @@ let ``should serialize dependencies with global group``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Tests"
-          Version = SemVer.Parse "1.0.0.0" |> Some
-          Authors = [ "Two"; "Authors" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Tests"
+        Version = SemVer.Parse "1.0.0.0" |> Some
+        Authors = [ "Two"; "Authors" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
             Tags = [ "f#"; "rules" ]
-            DependencyGroups =
-              [
-                { Framework = None
-                  Dependencies =
-                    [ PackageName "FSharp.Core", VersionRequirement.Parse "1.0.0" ] }
-                { Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V4_6_1))
-                  Dependencies = [] }
-                { Framework = Some(FrameworkIdentifier.DotNetStandard(DotNetStandardVersion.V1_3))
-                  Dependencies =
-                    [ PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
-                      PackageName "xUnit", VersionRequirement.Parse "2.0" ] }
-              ] }
-    
+            DependencyGroups = [
+                {
+                    Framework = None
+                    Dependencies = [ PackageName "FSharp.Core", VersionRequirement.Parse "1.0.0" ]
+                }
+                {
+                    Framework = Some(FrameworkIdentifier.DotNetFramework(FrameworkVersion.V4_6_1))
+                    Dependencies = []
+                }
+                {
+                    Framework = Some(FrameworkIdentifier.DotNetStandard(DotNetStandardVersion.V1_3))
+                    Dependencies = [
+                        PackageName "Paket.Core", VersionRequirement.Parse "[3.1]"
+                        PackageName "xUnit", VersionRequirement.Parse "2.0"
+                    ]
+                }
+            ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
-    doc.ToString() 
+
+    doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 
 [<Test>]
-let ``should serialize frameworkAssemblues``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should serialize frameworkAssemblues`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Tests</id>
     <version>1.0.0.0</version>
@@ -269,27 +311,30 @@ let ``should serialize frameworkAssemblues``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Tests"
-          Version = SemVer.Parse "1.0.0.0" |> Some
-          Authors = [ "Two"; "Authors" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Tests"
+        Version = SemVer.Parse "1.0.0.0" |> Some
+        Authors = [ "Two"; "Authors" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
             Tags = [ "f#"; "rules" ]
-            FrameworkAssemblyReferences = 
-                [ "System.Xml"; "System.Xml.Linq" ] }
-    
+            FrameworkAssemblyReferences = [ "System.Xml"; "System.Xml.Linq" ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
-    doc.ToString() 
+
+    doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 [<Test>]
-let ``should not serialize files``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should not serialize files`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Core</id>
     <version>4.2</version>
@@ -299,29 +344,31 @@ let ``should not serialize files``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Core"
-          Version = SemVer.Parse "4.2" |> Some
-          Authors = [ "Michael"; "Steffen" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Core"
+        Version = SemVer.Parse "4.2" |> Some
+        Authors = [ "Michael"; "Steffen" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
             Owners = [ "Michael"; "Steffen" ]
-            Files = 
-                [ "Paket.Core.del", "lib"
-                  "bin/xUnit.64.dll", "lib40" ] }
-                       
+            Files = [ "Paket.Core.del", "lib"; "bin/xUnit.64.dll", "lib40" ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
+
     doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 
 [<Test>]
-let ``should serialize packageTypes``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should serialize packageTypes`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Core</id>
     <version>4.2</version>
@@ -334,25 +381,29 @@ let ``should serialize packageTypes``() =
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Core"
-          Version = SemVer.Parse "4.2" |> Some
-          Authors = [ "Michael"; "Steffen" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
-            PackageTypes = [ "DotnetTool"; "DotnetCliTool" ]  }
-                       
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Core"
+        Version = SemVer.Parse "4.2" |> Some
+        Authors = [ "Michael"; "Steffen" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
+            PackageTypes = [ "DotnetTool"; "DotnetCliTool" ]
+    }
+
     let doc = NupkgWriter.nuspecDoc (core, optional)
+
     doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
 
 [<Test>]
-let ``should not serialize all properties``() = 
-    let result = """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
+let ``should not serialize all properties`` () =
+    let result =
+        """<package xmlns="http://schemas.microsoft.com/packaging/2011/10/nuspec.xsd">
   <metadata>
     <id>Paket.Core</id>
     <version>4.2</version>
@@ -380,32 +431,35 @@ second line</releaseNotes>
   </metadata>
 </package>"""
 
-    let core : CompleteCoreInfo =
-        { Id = "Paket.Core"
-          Version = SemVer.Parse "4.2" |> Some
-          Authors = [ "Michael"; "Steffen" ]
-          Description = "A description"
-          Symbols = false }
-    
-    let optional = 
-        { OptionalPackagingInfo.Empty with 
-              Title = Some "A title"
-              Owners = ["Steffen"; "Alex"]
-              ReleaseNotes = Some"A release notes\r\nsecond line"
-              Summary = Some "summary"
-              Readme = Some "README.md"
-              Language = Some "en-US"
-              ProjectUrl = Some "http://www.somewhere.com"
-              LicenseExpression = Some "MIT"
-              IconUrl = Some "http://www.somewhere.com/Icon"
-              Icon = Some "some/icon.png"
-              Copyright = Some "Paket owners 2015"
-              RequireLicenseAcceptance = true
-              References = ["file1.dll";"file2.dll"]
-              Tags = ["aa"; "bb"]
-              DevelopmentDependency = true }
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Core"
+        Version = SemVer.Parse "4.2" |> Some
+        Authors = [ "Michael"; "Steffen" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
+            Title = Some "A title"
+            Owners = [ "Steffen"; "Alex" ]
+            ReleaseNotes = Some "A release notes\r\nsecond line"
+            Summary = Some "summary"
+            Readme = Some "README.md"
+            Language = Some "en-US"
+            ProjectUrl = Some "http://www.somewhere.com"
+            LicenseExpression = Some "MIT"
+            IconUrl = Some "http://www.somewhere.com/Icon"
+            Icon = Some "some/icon.png"
+            Copyright = Some "Paket owners 2015"
+            RequireLicenseAcceptance = true
+            References = [ "file1.dll"; "file2.dll" ]
+            Tags = [ "aa"; "bb" ]
+            DevelopmentDependency = true
+    }
 
     let doc = NupkgWriter.nuspecDoc (core, optional)
+
     doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)

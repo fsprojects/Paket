@@ -8,18 +8,17 @@ open Paket
 open Paket.Utils
 
 [<Test>]
-let ``#3608 dotnet build should work with unparsable cache``() = 
+let ``#3608 dotnet build should work with unparsable cache`` () =
     let project = "console"
     let scenario = "i003608-invalid-cache"
     use __ = prepareSdk scenario
     let wd = (scenarioTempPath scenario) @@ project
     // Build should work immediately (and call 'paket restore')
-    directDotnet true (sprintf "build %s.fsproj" project) wd
-        |> ignore
+    directDotnet true (sprintf "build %s.fsproj" project) wd |> ignore
 
 [<Test>]
 [<Ignore("the second restore still reports mismatching hashes and does a full restore, see #4346")>]
-let ``#2684 Paket should not be called the second time in msbuild (Restore Performance)``() =
+let ``#2684 Paket should not be called the second time in msbuild (Restore Performance)`` () =
     // NOTE: This test also ensure that FAKE can be used without paket on the CI server, see https://github.com/fsharp/FAKE/issues/2348
     let project = "console"
     let scenario = "i002684-fast-restore"
@@ -30,39 +29,39 @@ let ``#2684 Paket should not be called the second time in msbuild (Restore Perfo
     directPaket "restore" scenario |> ignore
     // second time no more paket calls should be required (as we already did a full restore)
     directDotnetEx [ "PAKET_ERROR_ON_MSBUILD_EXEC", "true" ] true (sprintf "restore %s.fsproj" project) wd
-        |> ignore
+    |> ignore
     // make sure it builds as well (checks if restore-targets contains syntax errors)
-    directDotnet true (sprintf "build %s.fsproj" project) wd
-        |> ignore
+    directDotnet true (sprintf "build %s.fsproj" project) wd |> ignore
 
 [<Test>]
-let ``#2496 Paket fails on projects that target multiple frameworks``() = 
+let ``#2496 Paket fails on projects that target multiple frameworks`` () =
     let project = "EmptyTarget"
     let scenario = "i002496"
     use __ = prepareSdk scenario
 
     let wd = (scenarioTempPath scenario) @@ project
-    directDotnet true (sprintf "restore %s.csproj" project) wd
-        |> ignore
+    directDotnet true (sprintf "restore %s.csproj" project) wd |> ignore
 
 [<Test>]
-let ``#3527 BaseIntermediateOutputPath``() =
+let ``#3527 BaseIntermediateOutputPath`` () =
     let project = "project"
     let scenario = "i003527"
     use __ = prepareSdk scenario
 
     let wd = (scenarioTempPath scenario) @@ project
-    directDotnet true (sprintf "restore %s.fsproj" project) wd
-        |> ignore
+    directDotnet true (sprintf "restore %s.fsproj" project) wd |> ignore
 
-    let defaultObjDir = DirectoryInfo (Path.Combine (scenarioTempPath scenario, project, "obj"))
-    let customObjDir = DirectoryInfo (Path.Combine (scenarioTempPath scenario, project, "obj", "custom"))
+    let defaultObjDir =
+        DirectoryInfo(Path.Combine(scenarioTempPath scenario, project, "obj"))
+
+    let customObjDir =
+        DirectoryInfo(Path.Combine(scenarioTempPath scenario, project, "obj", "custom"))
 
     defaultObjDir.GetFiles() |> shouldBeEmpty
     customObjDir.GetFiles().Length |> shouldBeGreaterThan 0
 
 [<Test>]
-let ``#4333 paket.lock content change invalidates per-project restore skip``() =
+let ``#4333 paket.lock content change invalidates per-project restore skip`` () =
     // Step 2a's "skip per-project restore" optimisation only invalidates on
     // paket.references content change. When a merge bumps a transitive
     // package version, paket.lock/paket.resolved change but paket.references
@@ -80,32 +79,44 @@ let ``#4333 paket.lock content change invalidates per-project restore skip``() =
     // MSBuild's PaketRestore target which writes platform-specific
     // obj/custom/<proj>.fsproj.<tfm>.paket.resolved (paket-CLI on its own
     // doesn't know about BaseIntermediateOutputPath).
-    directDotnet true (sprintf "restore %s.fsproj" project) wd
-        |> ignore
+    directDotnet true (sprintf "restore %s.fsproj" project) wd |> ignore
 
     // Sanity: in steady state, dotnet restore does not invoke per-project
     // paket restore. PAKET_ERROR_ON_MSBUILD_EXEC=true would error if it did.
     // (Mirrors the assertion in #2684 fast-restore.)
     directDotnetEx [ "PAKET_ERROR_ON_MSBUILD_EXEC", "true" ] true (sprintf "restore %s.fsproj" project) wd
-        |> ignore
+    |> ignore
 
     // Mutate paket.lock content (simulates a merge that bumps a transitive
     // version while paket.references stays unchanged — the case Step 2a's
     // hash-based skip misses).
     let lockPath = (scenarioTempPath scenario) @@ "paket.lock"
-    File.AppendAllText(lockPath, Environment.NewLine + "// trivial content change to invalidate lock hash" + Environment.NewLine)
+
+    File.AppendAllText(
+        lockPath,
+        Environment.NewLine
+        + "// trivial content change to invalidate lock hash"
+        + Environment.NewLine
+    )
 
     // The next dotnet restore should now detect the lock-content change and
     // request a per-project restore. PAKET_ERROR_ON_MSBUILD_EXEC=true causes
     // that to fail with a message identifying the reason.
-    let failure = Assert.Throws<ProcessFailedWithExitCode>(fun () ->
-        directDotnetEx [ "PAKET_ERROR_ON_MSBUILD_EXEC", "true" ] true (sprintf "restore %s.fsproj" project) wd
-            |> ignore)
+    let failure =
+        Assert.Throws<ProcessFailedWithExitCode>(fun () ->
+            directDotnetEx [ "PAKET_ERROR_ON_MSBUILD_EXEC", "true" ] true (sprintf "restore %s.fsproj" project) wd
+            |> ignore
+        )
+
     let message = failure.ToString()
-    Assert.IsTrue(message.Contains "paket.lock content changed", sprintf "expected the restore to fail with a 'paket.lock content changed' reason, got:\n%s" message)
+
+    Assert.IsTrue(
+        message.Contains "paket.lock content changed",
+        sprintf "expected the restore to fail with a 'paket.lock content changed' reason, got:\n%s" message
+    )
 
 [<Test>]
-let ``#3000-a dotnet restore``() =
+let ``#3000-a dotnet restore`` () =
     let scenario = "i003000-netcoreapp2"
     let projectName = "c1"
     let packageName = "AutoMapper"
@@ -113,13 +124,15 @@ let ``#3000-a dotnet restore``() =
     let projectDir = workingDir @@ projectName
 
     [ packageName; (packageName.ToLower()) ] |> Seq.iter clearPackage
-    
+
     use __ = prepareSdk scenario
     directDotnet false "restore" projectDir |> ignore
     directDotnet false "build --no-restore" projectDir |> ignore
 
 [<Test>]
-let ``#3012 Paket restore silently fails when TargetFramework(s) are specified in Directory.Build.props and not csproj`` () =
+let ``#3012 Paket restore silently fails when TargetFramework(s) are specified in Directory.Build.props and not csproj``
+    ()
+    =
     let scenario = "i003012"
     let projectName = "dotnet"
     let packageName = "AutoMapper"
@@ -127,29 +140,35 @@ let ``#3012 Paket restore silently fails when TargetFramework(s) are specified i
     let projectDir = workingDir @@ projectName
 
     [ packageName; (packageName.ToLower()) ] |> Seq.iter clearPackage
-    
+
     use __ = prepareSdk scenario
     directPaket "install" scenario |> ignore
     directDotnet false "build" projectDir |> ignore
 
 [<Test>]
 let ``#3410 Paket restore fails when obj files are readonly`` () =
-    if not isWindows then Assert.Ignore "read-only filesystem entries are really only a Windows thing"
+    if not isWindows then
+        Assert.Ignore "read-only filesystem entries are really only a Windows thing"
+
     let scenario = "i003410-readonly-obj"
     let projectName = "dotnet"
     let packageName = "AutoMapper"
     let workingDir = scenarioTempPath scenario
     let projectDir = workingDir @@ projectName
-    
+
     [ packageName; (packageName.ToLower()) ] |> Seq.iter clearPackage
-        
+
     use __ = prepareSdk scenario
 
     let referencesFile = FileInfo(projectDir @@ "paket.references")
-    let cachedReferencesFile = FileInfo(projectDir @@ "obj" @@ "dotnet.csproj.paket.references.cached")
+
+    let cachedReferencesFile =
+        FileInfo(projectDir @@ "obj" @@ "dotnet.csproj.paket.references.cached")
+
     cachedReferencesFile.Directory.Create()
     cachedReferencesFile.FullName |> referencesFile.CopyTo |> ignore
     cachedReferencesFile.IsReadOnly <- true
+
     try
         directDotnet false "restore" projectDir |> ignore
         directDotnet false "build" projectDir |> ignore
@@ -158,11 +177,16 @@ let ``#3410 Paket restore fails when obj files are readonly`` () =
 
 let private excludeAssetsForFSharpCore (propsPath: string) =
     let propsXml = System.Xml.Linq.XDocument.Load propsPath
+
     let fsharpCorePackageRef =
         propsXml.Descendants()
         |> Seq.find (fun elem -> elem.Name.LocalName = "PackageReference")
-    let excludeAssets = fsharpCorePackageRef.Elements() |> Seq.find (fun elem -> elem.Name.LocalName = "ExcludeAssets")
-    excludeAssets.Value.Split([|';'|], StringSplitOptions.RemoveEmptyEntries)
+
+    let excludeAssets =
+        fsharpCorePackageRef.Elements()
+        |> Seq.find (fun elem -> elem.Name.LocalName = "ExcludeAssets")
+
+    excludeAssets.Value.Split([| ';' |], StringSplitOptions.RemoveEmptyEntries)
 
 [<Test>]
 let ``Restore flows through content none to PackageReference`` () =
@@ -173,7 +197,7 @@ let ``Restore flows through content none to PackageReference`` () =
     directPaket "restore" scenario |> ignore
     directDotnet false "restore" workingDir |> ignore
     let paketProps = workingDir @@ "obj" @@ sprintf "%s.fsproj.paket.props" projectName
-    excludeAssetsForFSharpCore paketProps |> shouldEqual [|"contentFiles"|]
+    excludeAssetsForFSharpCore paketProps |> shouldEqual [| "contentFiles" |]
 
 [<Test>]
 let ``Restore flows through copy_local false to PackageReference`` () =
@@ -184,7 +208,7 @@ let ``Restore flows through copy_local false to PackageReference`` () =
     directPaket "restore" scenario |> ignore
     directDotnet false "restore" workingDir |> ignore
     let paketProps = workingDir @@ "obj" @@ sprintf "%s.fsproj.paket.props" projectName
-    excludeAssetsForFSharpCore paketProps |> shouldEqual [|"runtime"|]
+    excludeAssetsForFSharpCore paketProps |> shouldEqual [| "runtime" |]
 
 [<Test>]
 let ``Restore flows through import_targets false to PackageReference`` () =
@@ -195,7 +219,9 @@ let ``Restore flows through import_targets false to PackageReference`` () =
     directPaket "restore" scenario |> ignore
     directDotnet false "restore" workingDir |> ignore
     let paketProps = workingDir @@ "obj" @@ sprintf "%s.fsproj.paket.props" projectName
-    excludeAssetsForFSharpCore paketProps |> shouldEqual [|"build"; "buildMultitargeting"; "buildTransitive"|]
+
+    excludeAssetsForFSharpCore paketProps
+    |> shouldEqual [| "build"; "buildMultitargeting"; "buildTransitive" |]
 
 /// integrationtests/Directory.Build.props adds a PackageReference to it in the projects of the scenarios
 let private isReferenceAssemblies (package: string) =
@@ -203,30 +229,47 @@ let private isReferenceAssemblies (package: string) =
 
 /// The packages that NuGet restored for each framework of the project, as "ID/version"
 let private restoredPackages projectDir =
-    use assets = Text.Json.JsonDocument.Parse(File.ReadAllText(projectDir @@ "obj" @@ "project.assets.json"))
-    [ for target in assets.RootElement.GetProperty("targets").EnumerateObject() ->
-        target.Name,
-        [ for package in target.Value.EnumerateObject() do
-            if not (isReferenceAssemblies package.Name) then package.Name ]
-        |> List.sort ]
+    use assets =
+        Text.Json.JsonDocument.Parse(File.ReadAllText(projectDir @@ "obj" @@ "project.assets.json"))
+
+    [
+        for target in assets.RootElement.GetProperty("targets").EnumerateObject() ->
+            target.Name,
+            [
+                for package in target.Value.EnumerateObject() do
+                    if not (isReferenceAssemblies package.Name) then
+                        package.Name
+            ]
+            |> List.sort
+    ]
     |> List.sort
 
 let private nu1510Warnings messages =
-    messages |> Seq.map OutputMsg.getMessage |> Seq.filter (fun msg -> msg.Contains "NU1510") |> Seq.toList
+    messages
+    |> Seq.map OutputMsg.getMessage
+    |> Seq.filter (fun msg -> msg.Contains "NU1510")
+    |> Seq.toList
 
 /// The packages that NuGet received as a PackageReference for each framework of the project
 let private directDependencies projectDir =
-    use assets = Text.Json.JsonDocument.Parse(File.ReadAllText(projectDir @@ "obj" @@ "project.assets.json"))
-    [ for framework in assets.RootElement.GetProperty("project").GetProperty("frameworks").EnumerateObject() ->
-        framework.Name,
-        [ for package in framework.Value.GetProperty("dependencies").EnumerateObject() do
-            if not (isReferenceAssemblies package.Name) then package.Name ]
-        |> List.sort ]
+    use assets =
+        Text.Json.JsonDocument.Parse(File.ReadAllText(projectDir @@ "obj" @@ "project.assets.json"))
+
+    [
+        for framework in assets.RootElement.GetProperty("project").GetProperty("frameworks").EnumerateObject() ->
+            framework.Name,
+            [
+                for package in framework.Value.GetProperty("dependencies").EnumerateObject() do
+                    if not (isReferenceAssemblies package.Name) then
+                        package.Name
+            ]
+            |> List.sort
+    ]
     |> List.sort
 
 // PruningTest.Library depends on System.Memory, which the framework provides on net10.0, and on PruningTest.Dependency
 [<Test>]
-let ``#4307 restore keeps the transitive packages that the framework provides without NU1510``() =
+let ``#4307 restore keeps the transitive packages that the framework provides without NU1510`` () =
     let scenario = "i004307-nu1510-transitive"
     use __ = prepareSdk scenario
     let wd = (scenarioTempPath scenario) @@ "single"
@@ -234,12 +277,22 @@ let ``#4307 restore keeps the transitive packages that the framework provides wi
     directDotnet true "restore single.csproj" wd |> nu1510Warnings |> shouldEqual []
 
     directDependencies wd
-    |> shouldEqual [ "net10.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ] ]
+    |> shouldEqual [
+        "net10.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ]
+    ]
+
     restoredPackages wd
-    |> shouldEqual [ "net10.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ] ]
+    |> shouldEqual [
+        "net10.0",
+        [
+            "PruningTest.Dependency/1.0.0"
+            "PruningTest.Library/1.0.0"
+            "System.Memory/4.6.3"
+        ]
+    ]
 
 [<Test>]
-let ``#4307 restore keeps the transitive packages that the framework provides without NU1510 in every framework``() =
+let ``#4307 restore keeps the transitive packages that the framework provides without NU1510 in every framework`` () =
     let scenario = "i004307-nu1510-transitive"
     use __ = prepareSdk scenario
     let wd = (scenarioTempPath scenario) @@ "multi"
@@ -247,45 +300,77 @@ let ``#4307 restore keeps the transitive packages that the framework provides wi
     directDotnet true "restore multi.csproj" wd |> nu1510Warnings |> shouldEqual []
 
     directDependencies wd
-    |> shouldEqual
-        [ "net10.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ]
-          "net8.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ] ]
+    |> shouldEqual [
+        "net10.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ]
+        "net8.0", [ "PruningTest.Dependency"; "PruningTest.Library"; "System.Memory" ]
+    ]
+
     restoredPackages wd
-    |> shouldEqual
-        [ "net10.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ]
-          "net8.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ] ]
+    |> shouldEqual [
+        "net10.0",
+        [
+            "PruningTest.Dependency/1.0.0"
+            "PruningTest.Library/1.0.0"
+            "System.Memory/4.6.3"
+        ]
+        "net8.0",
+        [
+            "PruningTest.Dependency/1.0.0"
+            "PruningTest.Library/1.0.0"
+            "System.Memory/4.6.3"
+        ]
+    ]
 
 /// The property PaketPropsLoaded, and the value of a metadata, as NoWarn, of each PackageReference item that
 /// CollectPackageReferences gives, as NuGet reads them
 let private packageReferenceMetadata (metadata: string) msbuildArgs projectDir =
     let output =
-        directDotnet true (sprintf "msbuild %s -t:CollectPackageReferences -getItem:PackageReference -getProperty:PaketPropsLoaded" msbuildArgs) projectDir
+        directDotnet
+            true
+            (sprintf
+                "msbuild %s -t:CollectPackageReferences -getItem:PackageReference -getProperty:PaketPropsLoaded"
+                msbuildArgs)
+            projectDir
         |> Seq.map OutputMsg.getMessage
         |> String.concat Environment.NewLine
+
     use result = Text.Json.JsonDocument.Parse output
-    let paketPropsLoaded = result.RootElement.GetProperty("Properties").GetProperty("PaketPropsLoaded").GetString()
+
+    let paketPropsLoaded =
+        result.RootElement.GetProperty("Properties").GetProperty("PaketPropsLoaded").GetString()
+
     let values =
-        [ for item in result.RootElement.GetProperty("Items").GetProperty("PackageReference").EnumerateArray() do
-            let package = item.GetProperty("Identity").GetString()
-            if not (isReferenceAssemblies package) then
-                let value =
-                    match item.TryGetProperty metadata with
-                    | true, value -> value.GetString()
-                    | _ -> ""
-                package, value ]
+        [
+            for item in result.RootElement.GetProperty("Items").GetProperty("PackageReference").EnumerateArray() do
+                let package = item.GetProperty("Identity").GetString()
+
+                if not (isReferenceAssemblies package) then
+                    let value =
+                        match item.TryGetProperty metadata with
+                        | true, value -> value.GetString()
+                        | _ -> ""
+
+                    package, value
+        ]
         |> List.sort
+
     paketPropsLoaded, values
 
 /// The property PaketPropsLoaded, and the codes of the NoWarn of each PackageReference item, as a set
 let private packageReferenceNoWarns msbuildArgs projectDir =
-    let paketPropsLoaded, noWarns = packageReferenceMetadata "NoWarn" msbuildArgs projectDir
+    let paketPropsLoaded, noWarns =
+        packageReferenceMetadata "NoWarn" msbuildArgs projectDir
+
     paketPropsLoaded,
     noWarns
     |> List.map (fun (package, noWarn: string) ->
-        package, noWarn.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries) |> Set.ofArray)
+        package,
+        noWarn.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
+        |> Set.ofArray
+    )
 
 [<Test>]
-let ``#4307 design-time builds suppress NU1510 for the transitive packages only``() =
+let ``#4307 design-time builds suppress NU1510 for the transitive packages only`` () =
     let scenario = "i004307-nu1510-transitive"
     use __ = prepareSdk scenario
     let wd = (scenarioTempPath scenario) @@ "single"
@@ -293,20 +378,24 @@ let ``#4307 design-time builds suppress NU1510 for the transitive packages only`
 
     // In a design-time build, the PackageReference items come from the paket.props of the restore
     packageReferenceNoWarns "single.csproj -p:DesignTimeBuild=true" wd
-    |> shouldEqual
-        ("true",
-         [ "PruningTest.Dependency", set [ "NU1510" ]
-           "PruningTest.Library", Set.empty
-           "System.Memory", set [ "NU1510" ] ])
+    |> shouldEqual (
+        "true",
+        [
+            "PruningTest.Dependency", set [ "NU1510" ]
+            "PruningTest.Library", Set.empty
+            "System.Memory", set [ "NU1510" ]
+        ]
+    )
 
 // multi.csproj gives all its PackageReference items NoWarn="NU1603" with an ItemDefinitionGroup
-let private noWarnsOfMulti =
-    [ "PruningTest.Dependency", set [ "NU1510"; "NU1603" ]
-      "PruningTest.Library", set [ "NU1603" ]
-      "System.Memory", set [ "NU1510"; "NU1603" ] ]
+let private noWarnsOfMulti = [
+    "PruningTest.Dependency", set [ "NU1510"; "NU1603" ]
+    "PruningTest.Library", set [ "NU1603" ]
+    "System.Memory", set [ "NU1510"; "NU1603" ]
+]
 
 [<Test>]
-let ``#4307 restore adds NU1510 to the NoWarn that the project gives the transitive packages``() =
+let ``#4307 restore adds NU1510 to the NoWarn that the project gives the transitive packages`` () =
     let scenario = "i004307-nu1510-transitive"
     use __ = prepareSdk scenario
     let wd = (scenarioTempPath scenario) @@ "multi"
@@ -318,7 +407,7 @@ let ``#4307 restore adds NU1510 to the NoWarn that the project gives the transit
         |> shouldEqual noWarnsOfMulti
 
 [<Test>]
-let ``#4307 design-time builds add NU1510 to the NoWarn that the project gives the transitive packages``() =
+let ``#4307 design-time builds add NU1510 to the NoWarn that the project gives the transitive packages`` () =
     let scenario = "i004307-nu1510-transitive"
     use __ = prepareSdk scenario
     let wd = (scenarioTempPath scenario) @@ "multi"
@@ -331,7 +420,7 @@ let ``#4307 design-time builds add NU1510 to the NoWarn that the project gives t
 
 // direct.csproj has System.Memory in its paket.references, and a ProjectReference to single.csproj, where it is transitive
 [<Test>]
-let ``#4307 restore warns NU1510 for a package of paket.references that the framework provides``() =
+let ``#4307 restore warns NU1510 for a package of paket.references that the framework provides`` () =
     let scenario = "i004307-nu1510-transitive"
     use __ = prepareSdk scenario
     let wd = (scenarioTempPath scenario) @@ "direct"
@@ -340,21 +429,29 @@ let ``#4307 restore warns NU1510 for a package of paket.references that the fram
 
     let isNu1510OfSystemMemory (msg: string) =
         msg.Contains "direct.csproj : warning NU1510" && msg.Contains "System.Memory"
+
     if not (List.exists isNu1510OfSystemMemory warnings) then
         Assert.Fail(sprintf "expected NU1510 for System.Memory of direct.csproj, among the NU1510 warnings %A" warnings)
     // The warnings of a referenced project end with the restored project in brackets
-    warnings |> List.filter (fun msg -> msg.Contains "single.csproj") |> shouldEqual []
+    warnings
+    |> List.filter (fun msg -> msg.Contains "single.csproj")
+    |> shouldEqual []
 
 [<Test>]
-let ``Restore excludes the assets of each setting of a package that has several``() =
+let ``Restore excludes the assets of each setting of a package that has several`` () =
     let scenario = "packageref-specs" @@ "combined_settings"
     use __ = prepareSdk scenario
     let wd = scenarioTempPath scenario
     directDotnet true "restore test.csproj" wd |> ignore
 
     // The exact value, so that an empty or a repeated entry shows
-    let excludeAssets = [ "FSharp.Core", "runtime;contentFiles;build;buildMultitargeting;buildTransitive" ]
+    let excludeAssets = [
+        "FSharp.Core", "runtime;contentFiles;build;buildMultitargeting;buildTransitive"
+    ]
     // In a build, the PackageReference items come from Paket.Restore.targets
-    packageReferenceMetadata "ExcludeAssets" "test.csproj" wd |> snd |> shouldEqual excludeAssets
+    packageReferenceMetadata "ExcludeAssets" "test.csproj" wd
+    |> snd
+    |> shouldEqual excludeAssets
     // In a design-time build, they come from the paket.props of the restore
-    packageReferenceMetadata "ExcludeAssets" "test.csproj -p:DesignTimeBuild=true" wd |> shouldEqual ("true", excludeAssets)
+    packageReferenceMetadata "ExcludeAssets" "test.csproj -p:DesignTimeBuild=true" wd
+    |> shouldEqual ("true", excludeAssets)

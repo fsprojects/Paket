@@ -7,7 +7,8 @@ open Paket.Requirements
 open Paket.Domain
 open Paket.TestHelpers
 
-let expectedWithoutSpecificVersion = """
+let expectedWithoutSpecificVersion =
+    """
 <Choose xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <When Condition="$(TargetFrameworkIdentifier) == '.NETFramework' And ($(TargetFrameworkVersion) == 'v4.0' Or $(TargetFrameworkVersion) == 'v4.0.3')">
     <ItemGroup>
@@ -53,7 +54,8 @@ let expectedWithoutSpecificVersion = """
   </When>
 </Choose>"""
 
-let expectedWithSpecificVersionSetToTrue = """
+let expectedWithSpecificVersionSetToTrue =
+    """
 <Choose xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <When Condition="$(TargetFrameworkIdentifier) == '.NETFramework' And ($(TargetFrameworkVersion) == 'v4.0' Or $(TargetFrameworkVersion) == 'v4.0.3')">
     <ItemGroup>
@@ -105,7 +107,8 @@ let expectedWithSpecificVersionSetToTrue = """
   </When>
 </Choose>"""
 
-let expectedWithSpecificVersionSetToFalse = """
+let expectedWithSpecificVersionSetToFalse =
+    """
 <Choose xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <When Condition="$(TargetFrameworkIdentifier) == '.NETFramework' And ($(TargetFrameworkVersion) == 'v4.0' Or $(TargetFrameworkVersion) == 'v4.0.3')">
     <ItemGroup>
@@ -158,79 +161,139 @@ let expectedWithSpecificVersionSetToFalse = """
 </Choose>"""
 
 [<Test>]
-let ``should generate Xml without specific version for ControlzEx in CSharp project``() = 
-    ensureDir()
+let ``should generate Xml without specific version for ControlzEx in CSharp project`` () =
+    ensureDir ()
+
     let model =
-        createInstallModelFromLibs(PackageName "ControlzEx", SemVer.Parse "3.0.1", InstallModelKind.Package, FrameworkRestriction.NoRestriction,
-            [ @"..\ControlzEx\lib\net40\ControlzEx.dll"
-              @"..\ControlzEx\lib\net40\System.Windows.Interactivity.dll"
-              @"..\ControlzEx\lib\net45\ControlzEx.dll"
-              @"..\ControlzEx\lib\net45\System.Windows.Interactivity.dll"
-              @"..\ControlzEx\lib\net462\ControlzEx.dll"
-              @"..\ControlzEx\lib\net462\System.Windows.Interactivity.dll"]
+        createInstallModelFromLibs (
+            PackageName "ControlzEx",
+            SemVer.Parse "3.0.1",
+            InstallModelKind.Package,
+            FrameworkRestriction.NoRestriction,
+            [
+                @"..\ControlzEx\lib\net40\ControlzEx.dll"
+                @"..\ControlzEx\lib\net40\System.Windows.Interactivity.dll"
+                @"..\ControlzEx\lib\net45\ControlzEx.dll"
+                @"..\ControlzEx\lib\net45\System.Windows.Interactivity.dll"
+                @"..\ControlzEx\lib\net462\ControlzEx.dll"
+                @"..\ControlzEx\lib\net462\System.Windows.Interactivity.dll"
+            ]
             |> Paket.InstallModel.ProcessingSpecs.fromLegacyList @"..\ControlzEx\",
             [],
             [],
-            Nuspec.All)
+            Nuspec.All
+        )
 
-    let project = ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+    let project =
+        ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+
     Assert.IsTrue(project.IsSome)
-    let ctx = project.Value.GenerateXml(model, System.Collections.Generic.HashSet<_>(),Map.empty,None,None,None,true,KnownTargetProfiles.AllProfiles,None)
-    let result =
-      ctx.ChooseNodes
-      |> (fun n -> n.Head.OuterXml)
-      |> normalizeXml
+
+    let ctx =
+        project.Value.GenerateXml(
+            model,
+            System.Collections.Generic.HashSet<_>(),
+            Map.empty,
+            None,
+            None,
+            None,
+            true,
+            KnownTargetProfiles.AllProfiles,
+            None
+        )
+
+    let result = ctx.ChooseNodes |> (fun n -> n.Head.OuterXml) |> normalizeXml
     let expectedXml = normalizeXml expectedWithoutSpecificVersion
     result |> shouldEqual expectedXml
 
 [<Test>]
-let ``should generate Xml with specific version set to true for ControlzEx in CSharp project``() = 
-    ensureDir()
+let ``should generate Xml with specific version set to true for ControlzEx in CSharp project`` () =
+    ensureDir ()
+
     let model =
-        createInstallModelFromLibs(PackageName "ControlzEx", SemVer.Parse "3.0.1", InstallModelKind.Package, FrameworkRestriction.NoRestriction,
-            [ @"..\ControlzEx\lib\net40\ControlzEx.dll"
-              @"..\ControlzEx\lib\net40\System.Windows.Interactivity.dll"
-              @"..\ControlzEx\lib\net45\ControlzEx.dll"
-              @"..\ControlzEx\lib\net45\System.Windows.Interactivity.dll"
-              @"..\ControlzEx\lib\net462\ControlzEx.dll"
-              @"..\ControlzEx\lib\net462\System.Windows.Interactivity.dll"]
+        createInstallModelFromLibs (
+            PackageName "ControlzEx",
+            SemVer.Parse "3.0.1",
+            InstallModelKind.Package,
+            FrameworkRestriction.NoRestriction,
+            [
+                @"..\ControlzEx\lib\net40\ControlzEx.dll"
+                @"..\ControlzEx\lib\net40\System.Windows.Interactivity.dll"
+                @"..\ControlzEx\lib\net45\ControlzEx.dll"
+                @"..\ControlzEx\lib\net45\System.Windows.Interactivity.dll"
+                @"..\ControlzEx\lib\net462\ControlzEx.dll"
+                @"..\ControlzEx\lib\net462\System.Windows.Interactivity.dll"
+            ]
             |> Paket.InstallModel.ProcessingSpecs.fromLegacyList @"..\ControlzEx\",
             [],
             [],
-            Nuspec.All)
+            Nuspec.All
+        )
 
-    let project = ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+    let project =
+        ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+
     Assert.IsTrue(project.IsSome)
-    let ctx = project.Value.GenerateXml(model, System.Collections.Generic.HashSet<_>(),Map.empty,None,None,Some true,true,KnownTargetProfiles.AllProfiles,None)
-    let result =
-      ctx.ChooseNodes
-      |> (fun n -> n.Head.OuterXml)
-      |> normalizeXml
+
+    let ctx =
+        project.Value.GenerateXml(
+            model,
+            System.Collections.Generic.HashSet<_>(),
+            Map.empty,
+            None,
+            None,
+            Some true,
+            true,
+            KnownTargetProfiles.AllProfiles,
+            None
+        )
+
+    let result = ctx.ChooseNodes |> (fun n -> n.Head.OuterXml) |> normalizeXml
     let expectedXml = normalizeXml expectedWithSpecificVersionSetToTrue
     result |> shouldEqual expectedXml
 
 [<Test>]
-let ``should generate Xml with specific version set to false for ControlzEx in CSharp project``() = 
-    ensureDir()
+let ``should generate Xml with specific version set to false for ControlzEx in CSharp project`` () =
+    ensureDir ()
+
     let model =
-        createInstallModelFromLibs(PackageName "ControlzEx", SemVer.Parse "3.0.1", InstallModelKind.Package, FrameworkRestriction.NoRestriction,
-            [ @"..\ControlzEx\lib\net40\ControlzEx.dll"
-              @"..\ControlzEx\lib\net40\System.Windows.Interactivity.dll"
-              @"..\ControlzEx\lib\net45\ControlzEx.dll"
-              @"..\ControlzEx\lib\net45\System.Windows.Interactivity.dll"
-              @"..\ControlzEx\lib\net462\ControlzEx.dll"
-              @"..\ControlzEx\lib\net462\System.Windows.Interactivity.dll"]
+        createInstallModelFromLibs (
+            PackageName "ControlzEx",
+            SemVer.Parse "3.0.1",
+            InstallModelKind.Package,
+            FrameworkRestriction.NoRestriction,
+            [
+                @"..\ControlzEx\lib\net40\ControlzEx.dll"
+                @"..\ControlzEx\lib\net40\System.Windows.Interactivity.dll"
+                @"..\ControlzEx\lib\net45\ControlzEx.dll"
+                @"..\ControlzEx\lib\net45\System.Windows.Interactivity.dll"
+                @"..\ControlzEx\lib\net462\ControlzEx.dll"
+                @"..\ControlzEx\lib\net462\System.Windows.Interactivity.dll"
+            ]
             |> Paket.InstallModel.ProcessingSpecs.fromLegacyList @"..\ControlzEx\",
             [],
             [],
-            Nuspec.All)
+            Nuspec.All
+        )
 
-    let project = ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+    let project =
+        ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+
     Assert.IsTrue(project.IsSome)
-    let ctx = project.Value.GenerateXml(model, System.Collections.Generic.HashSet<_>(),Map.empty,None,None,Some false,true,KnownTargetProfiles.AllProfiles,None)
-    let result =
-      ctx.ChooseNodes
-      |> (fun n -> n.Head.OuterXml)
-      |> normalizeXml
+
+    let ctx =
+        project.Value.GenerateXml(
+            model,
+            System.Collections.Generic.HashSet<_>(),
+            Map.empty,
+            None,
+            None,
+            Some false,
+            true,
+            KnownTargetProfiles.AllProfiles,
+            None
+        )
+
+    let result = ctx.ChooseNodes |> (fun n -> n.Head.OuterXml) |> normalizeXml
     let expectedXml = normalizeXml expectedWithSpecificVersionSetToFalse
     result |> shouldEqual expectedXml

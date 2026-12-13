@@ -20,7 +20,11 @@ let checkTargetFrameworkNoRestriction itemGroup =
     checkTargetFrameworkCondition "" itemGroup
 
 let checkTargetFrameworkRestriction rc r itemGroup =
-    let msbuildCond = r |> Paket.Requirements.getExplicitRestriction |> fun c -> PlatformMatching.getCondition rc c.RepresentedFrameworks
+    let msbuildCond =
+        r
+        |> Paket.Requirements.getExplicitRestriction
+        |> fun c -> PlatformMatching.getCondition rc c.RepresentedFrameworks
+
     checkTargetFrameworkCondition (sprintf " AND (%s)" msbuildCond) itemGroup
 
 let checkContainsPackageRefs pkgRefs (group: XElement) =
@@ -41,16 +45,20 @@ let checkContainsPackageRefs pkgRefs (group: XElement) =
 
     let packageRefs = group.Elements(xname "PackageReference") |> Seq.toList
     Assert.AreEqual(pkgRefs |> List.length, packageRefs |> Seq.length, (sprintf "%A" group))
+
     for pkgName, pkgVersion in pkgRefs do
         let pkg =
             packageRefs
             |> List.filter (isPackageReference pkgName)
             |> List.filter (hasVersion pkgVersion)
             |> List.tryHead
+
         match pkg with
         | Some p -> ()
         | None ->
-            Assert.Fail(sprintf "expected package '%s' with version '%s' not found in '%A' group" pkgName pkgVersion group)
+            Assert.Fail(
+                sprintf "expected package '%s' with version '%s' not found in '%A' group" pkgName pkgVersion group
+            )
 
 let checkContainsPackageVersions pkgRefs (group: XElement) =
 
@@ -70,16 +78,20 @@ let checkContainsPackageVersions pkgRefs (group: XElement) =
 
     let packageVersions = group.Elements(xname "PackageVersion") |> Seq.toList
     Assert.AreEqual(pkgRefs |> List.length, packageVersions |> Seq.length, (sprintf "%A" group))
+
     for pkgName, pkgVersion in pkgRefs do
         let pkg =
             packageVersions
             |> List.filter (isPackageVersion pkgName)
             |> List.filter (hasVersion pkgVersion)
             |> List.tryHead
+
         match pkg with
         | Some p -> ()
         | None ->
-            Assert.Fail(sprintf "expected package '%s' with version '%s' not found in '%A' group" pkgName pkgVersion group)
+            Assert.Fail(
+                sprintf "expected package '%s' with version '%s' not found in '%A' group" pkgName pkgVersion group
+            )
 
 let checkContainsPackageRefsCondition pkgRefs (group: XElement) =
 
@@ -111,15 +123,19 @@ let checkContainsPackageRefsCondition pkgRefs (group: XElement) =
             |> List.filter (isPackageReference pkgName)
             |> List.filter (hasCondition pkgCondition)
             |> List.tryHead
+
         match pkg with
         | Some p -> ()
         | None ->
-            Assert.Fail(sprintf "expected package '%s' with condition '%O' not found in '%A' group" pkgName pkgCondition group)
+            Assert.Fail(
+                sprintf "expected package '%s' with condition '%O' not found in '%A' group" pkgName pkgCondition group
+            )
 
 [<Test>]
-let ``should create props file for design mode``() = 
+let ``should create props file for design mode`` () =
 
-    let lockFile = """NUGET
+    let lockFile =
+        """NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
       FSharp.Core (>= 3.1.2)
@@ -132,7 +148,8 @@ NUGET
       FSharp.Core (>= 3.1.2.5)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 FSharp.Core
 Argu
 
@@ -144,31 +161,34 @@ group Other1
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
-            
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
+
     match itemGroups with
-    | [groupMain] ->
+    | [ groupMain ] ->
+        groupMain |> checkTargetFrameworkNoRestriction
+
         groupMain
-        |> checkTargetFrameworkNoRestriction
-        groupMain
-        |> checkContainsPackageRefs [ "FSharp.Core","3.1.2.5"; "Argu","4.2.1"; "FsCheck","2.8.2" ] 
-    | l ->
-        Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
+        |> checkContainsPackageRefs [ "FSharp.Core", "3.1.2.5"; "Argu", "4.2.1"; "FsCheck", "2.8.2" ]
+    | l -> Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
 
 [<Test>]
-let ``should create props file for design mode with conditions on package reference on non direct packages``() = 
+let ``should create props file for design mode with conditions on package reference on non direct packages`` () =
 
-    let lockFile = """NUGET
+    let lockFile =
+        """NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
       FSharp.Core (>= 3.1.2)
@@ -181,7 +201,8 @@ NUGET
       FSharp.Core (>= 3.1.2.5)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 Argu
 
 group Other1
@@ -192,39 +213,43 @@ group Other1
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
-            
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
+
     match itemGroups with
-    | [groupMain] ->
-        groupMain
-        |> checkTargetFrameworkNoRestriction
-        groupMain
-        |> checkContainsPackageRefs [ "FSharp.Core","3.1.2.5"; "Argu","4.2.1"; "FsCheck","2.8.2" ] 
+    | [ groupMain ] ->
+        groupMain |> checkTargetFrameworkNoRestriction
 
         groupMain
-        |> checkContainsPackageRefsCondition [ 
-            "FSharp.Core", Some " '$(ManagePackageVersionsCentrally)' != 'true' ";
-            "Argu",None;
-            "FsCheck",None ]
+        |> checkContainsPackageRefs [ "FSharp.Core", "3.1.2.5"; "Argu", "4.2.1"; "FsCheck", "2.8.2" ]
 
-    | l ->
-        Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
+        groupMain
+        |> checkContainsPackageRefsCondition [
+            "FSharp.Core", Some " '$(ManagePackageVersionsCentrally)' != 'true' "
+            "Argu", None
+            "FsCheck", None
+        ]
+
+    | l -> Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
 
 
 [<Test>]
-let ``should create props file for design mode with package version items``() =
+let ``should create props file for design mode with package version items`` () =
 
-    let lockFile = """NUGET
+    let lockFile =
+        """NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
       FSharp.Core (>= 3.1.2)
@@ -237,7 +262,8 @@ NUGET
       FSharp.Core (>= 3.1.2.5)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 Argu
 
 group Other1
@@ -248,32 +274,35 @@ group Other1
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
-            
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
+
     match itemGroups with
-    | [groupMain] ->
+    | [ groupMain ] ->
+        groupMain |> checkTargetFrameworkNoRestriction
+
         groupMain
-        |> checkTargetFrameworkNoRestriction
-        groupMain
-        |> checkContainsPackageVersions [ "FSharp.Core","3.1.2.5"; "Argu","4.2.1"; "FsCheck","2.8.2" ] 
-    | l ->
-        Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
+        |> checkContainsPackageVersions [ "FSharp.Core", "3.1.2.5"; "Argu", "4.2.1"; "FsCheck", "2.8.2" ]
+    | l -> Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
 
 
 [<Test>]
-let ``should not inherit alias settings``() = 
+let ``should not inherit alias settings`` () =
 
-    let lockFile = """NUGET
+    let lockFile =
+        """NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
       FSharp.Core (>= 3.1.2)
@@ -282,7 +311,8 @@ let ``should not inherit alias settings``() =
     Newtonsoft.Json (11.0.5)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 Argu
   alias Argu.dll Argu_Alias
 
@@ -292,10 +322,11 @@ Argu
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let (_, p, _) = packages[0]
     Assert.Zero(p.Settings.Aliases.Count)
@@ -307,9 +338,10 @@ Argu
     Assert.AreEqual(1, p.Settings.Aliases.Count)
 
 [<Test>]
-let ``should create props file for design mode with group restrictions``() = 
+let ``should create props file for design mode with group restrictions`` () =
 
-    let lockFile = """RESTRICTION: && (>= net461) (< net47)
+    let lockFile =
+        """RESTRICTION: && (>= net461) (< net47)
 NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
@@ -325,7 +357,8 @@ NUGET
     FSharp.Core (4.3.4)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 FSharp.Core
 Argu
 
@@ -338,35 +371,45 @@ group Other1
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
-            
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
+
     match itemGroups with
-    | [groupMain; otherGroup] ->
+    | [ groupMain; otherGroup ] ->
         groupMain
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+
         groupMain
-        |> checkContainsPackageRefs [ "FSharp.Core","3.1.2.5"; "Argu","4.2.1" ] 
+        |> checkContainsPackageRefs [ "FSharp.Core", "3.1.2.5"; "Argu", "4.2.1" ]
+
         otherGroup
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.ReferenceCondition lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.FrameworkRestrictions
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.FrameworkRestrictions
+
         otherGroup
-        |> checkContainsPackageRefs [ "FSharp.Core","4.3.4"; "FsCheck","2.8.2" ] 
-    | l ->
-        Assert.Fail(sprintf "expected two ItemGroup but was '%A'" l)
+        |> checkContainsPackageRefs [ "FSharp.Core", "4.3.4"; "FsCheck", "2.8.2" ]
+    | l -> Assert.Fail(sprintf "expected two ItemGroup but was '%A'" l)
 
 [<Test>]
-let ``should create props file for design mode with group conditions``() = 
+let ``should create props file for design mode with group conditions`` () =
 
-    let lockFile = """CONDITION: COND_MAIN
+    let lockFile =
+        """CONDITION: COND_MAIN
 NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
@@ -382,7 +425,8 @@ NUGET
     FSharp.Core (4.3.4)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 FSharp.Core
 Argu
 
@@ -395,35 +439,45 @@ group Other1
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
-            
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
+
     match itemGroups with
-    | [groupMain; otherGroup] ->
+    | [ groupMain; otherGroup ] ->
         groupMain
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+
         groupMain
-        |> checkContainsPackageRefs [ "FSharp.Core","3.1.2.5"; "Argu","4.2.1" ] 
+        |> checkContainsPackageRefs [ "FSharp.Core", "3.1.2.5"; "Argu", "4.2.1" ]
+
         otherGroup
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.ReferenceCondition lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.FrameworkRestrictions
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.FrameworkRestrictions
+
         otherGroup
-        |> checkContainsPackageRefs [ "FSharp.Core","4.3.4"; "FsCheck","2.8.2" ] 
-    | l ->
-        Assert.Fail(sprintf "expected two ItemGroup but was '%A'" l)
+        |> checkContainsPackageRefs [ "FSharp.Core", "4.3.4"; "FsCheck", "2.8.2" ]
+    | l -> Assert.Fail(sprintf "expected two ItemGroup but was '%A'" l)
 
 [<Test>]
-let ``should create props file for design mode with group restrictions and conditions``() = 
+let ``should create props file for design mode with group restrictions and conditions`` () =
 
-    let lockFile = """CONDITION: COND_MAIN
+    let lockFile =
+        """CONDITION: COND_MAIN
 RESTRICTION: && (>= net461) (< net47)
 NUGET
   remote: https://api.nuget.org/v3/index.json
@@ -441,7 +495,8 @@ NUGET
     FSharp.Core (4.3.4)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 FSharp.Core
 Argu
 
@@ -454,35 +509,45 @@ group Other1
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
-            
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
+
     match itemGroups with
-    | [groupMain; otherGroup] ->
+    | [ groupMain; otherGroup ] ->
         groupMain
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+
         groupMain
-        |> checkContainsPackageRefs [ "FSharp.Core","3.1.2.5"; "Argu","4.2.1" ] 
+        |> checkContainsPackageRefs [ "FSharp.Core", "3.1.2.5"; "Argu", "4.2.1" ]
+
         otherGroup
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.ReferenceCondition lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.FrameworkRestrictions
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Domain.GroupName "Other1"].Options.Settings.FrameworkRestrictions
+
         otherGroup
-        |> checkContainsPackageRefs [ "FSharp.Core","4.3.4"; "FsCheck","2.8.2" ] 
-    | l ->
-        Assert.Fail(sprintf "expected two ItemGroup but was '%A'" l)
+        |> checkContainsPackageRefs [ "FSharp.Core", "4.3.4"; "FsCheck", "2.8.2" ]
+    | l -> Assert.Fail(sprintf "expected two ItemGroup but was '%A'" l)
 
 [<Test>]
-let ``should create props file for design mode with group and package restriction``() = 
+let ``should create props file for design mode with group and package restriction`` () =
 
-    let lockFile = """RESTRICTION: && (>= net461) (< net47)
+    let lockFile =
+        """RESTRICTION: && (>= net461) (< net47)
 NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
@@ -498,7 +563,8 @@ NUGET
     FSharp.Core (4.3.4)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 FSharp.Core
 Argu
 
@@ -511,46 +577,58 @@ group Other2
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
-            
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
+
     match itemGroups with
-    | [groupMain; otherGroup20And21; otherGroupOnly21] ->
+    | [ groupMain; otherGroup20And21; otherGroupOnly21 ] ->
         groupMain
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.FrameworkRestrictions
+
         groupMain
-        |> checkContainsPackageRefs [ "FSharp.Core","3.1.2.5"; "Argu","4.2.1" ] 
+        |> checkContainsPackageRefs [ "FSharp.Core", "3.1.2.5"; "Argu", "4.2.1" ]
 
         otherGroup20And21
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Domain.GroupName "Other2"].Options.Settings.ReferenceCondition lockFile.Groups.[Domain.GroupName "Other2"].Options.Settings.FrameworkRestrictions
-        otherGroup20And21
-        |> checkContainsPackageRefs [ "FSharp.Core","4.3.4" ] 
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Domain.GroupName "Other2"].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Domain.GroupName "Other2"].Options.Settings.FrameworkRestrictions
+
+        otherGroup20And21 |> checkContainsPackageRefs [ "FSharp.Core", "4.3.4" ]
 
         otherGroupOnly21
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Domain.GroupName "Other2"].Options.Settings.ReferenceCondition lockFile.Groups.[Domain.GroupName "Other2"].Resolution.[Domain.PackageName "FsCheck"].Settings.FrameworkRestrictions
-        otherGroupOnly21
-        |> checkContainsPackageRefs [ "FsCheck","2.8.2" ] 
-    | l ->
-        Assert.Fail(sprintf "expected three ItemGroup but was '%A'" l)
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Domain.GroupName "Other2"].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Domain.GroupName "Other2"].Resolution
+                .[Domain.PackageName "FsCheck"].Settings.FrameworkRestrictions
+
+        otherGroupOnly21 |> checkContainsPackageRefs [ "FsCheck", "2.8.2" ]
+    | l -> Assert.Fail(sprintf "expected three ItemGroup but was '%A'" l)
 
 [<Test>]
-let ``should create props file for design mode package restriction``() = 
+let ``should create props file for design mode package restriction`` () =
 
-    let lockFile = """NUGET
+    let lockFile =
+        """NUGET
   remote: https://api.nuget.org/v3/index.json
     Newtonsoft.Json (11.0.2) - restriction: == netcoreapp2.1
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 Newtonsoft.Json
 """
 
@@ -558,38 +636,45 @@ Newtonsoft.Json
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
-    let itemGroups = doc.Root.Elements (xname "ItemGroup") |> Seq.toList
+    let itemGroups = doc.Root.Elements(xname "ItemGroup") |> Seq.toList
 
     match itemGroups with
-    | [groupMain] ->
+    | [ groupMain ] ->
         groupMain
-        |> checkTargetFrameworkRestriction lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition lockFile.Groups.[Constants.MainDependencyGroup].Resolution.[Domain.PackageName "Newtonsoft.Json"].Settings.FrameworkRestrictions
-        groupMain
-        |> checkContainsPackageRefs [ "Newtonsoft.Json","11.0.2" ] 
-    | l ->
-        Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
+        |> checkTargetFrameworkRestriction
+            lockFile.Groups.[Constants.MainDependencyGroup].Options.Settings.ReferenceCondition
+            lockFile.Groups.[Constants.MainDependencyGroup].Resolution
+                .[Domain.PackageName "Newtonsoft.Json"].Settings.FrameworkRestrictions
+
+        groupMain |> checkContainsPackageRefs [ "Newtonsoft.Json", "11.0.2" ]
+    | l -> Assert.Fail(sprintf "expected one ItemGroup but was '%A'" l)
 
 [<Test>]
-let ``should add NU1510 to the NoWarn of the transitive packages of the props file for design mode``() =
+let ``should add NU1510 to the NoWarn of the transitive packages of the props file for design mode`` () =
 
-    let lockFile = """NUGET
+    let lockFile =
+        """NUGET
   remote: https://api.nuget.org/v3/index.json
     Argu (4.2.1)
       FSharp.Core (>= 3.1.2)
     FSharp.Core (3.1.2.5)
 """
 
-    let refFileContent = """
+    let refFileContent =
+        """
 Argu
 """
 
@@ -597,13 +682,16 @@ Argu
 
     let refFile = ReferencesFile.FromLines(toLines refFileContent)
 
-    let packages =
-        [ for kv in refFile.Groups do
-            let packagesInGroup,_ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
-            yield! packagesInGroup ]
+    let packages = [
+        for kv in refFile.Groups do
+            let packagesInGroup, _ = lockFile.GetOrderedPackageHull(kv.Key, refFile)
+            yield! packagesInGroup
+    ]
 
     let outPath = System.IO.Path.GetTempFileName()
-    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath) |> ignore
+
+    Paket.RestoreProcess.createPaketPropsFile lockFile Seq.empty refFile packages (FileInfo outPath)
+    |> ignore
 
     let doc = XDocument.Load(outPath, LoadOptions.PreserveWhitespace)
 
@@ -614,11 +702,13 @@ Argu
             x.Attribute(XName.Get "Include").Value,
             x.Elements(xname "NoWarn")
             |> Seq.map (fun e -> e.Attribute(XName.Get "Condition").Value, e.Value)
-            |> Seq.toList)
+            |> Seq.toList
+        )
         |> Seq.toList
 
     noWarn
     |> List.sort
-    |> shouldEqual
-        [ "Argu", []
-          "FSharp.Core", [ " '%(NoWarn)' != '' ", "%(NoWarn);NU1510"; " '%(NoWarn)' == '' ", "NU1510" ] ]
+    |> shouldEqual [
+        "Argu", []
+        "FSharp.Core", [ " '%(NoWarn)' != '' ", "%(NoWarn);NU1510"; " '%(NoWarn)' == '' ", "NU1510" ]
+    ]

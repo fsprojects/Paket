@@ -8,7 +8,7 @@ open System.IO
 open System.Diagnostics
 
 [<Test>]
-let ``#3200 info should locate paket.dependencies``() = 
+let ``#3200 info should locate paket.dependencies`` () =
     let repoDir = createScenarioDir "i003200-info-paketdeps-dir"
 
     let subDir = repoDir </> "src" </> "app"
@@ -20,7 +20,7 @@ let ``#3200 info should locate paket.dependencies``() =
         |> List.ofSeq
 
     // paket.dependencies not exists
-    
+
     CollectionAssert.DoesNotContain(``paket info --paket-dependencies-dir`` repoDir, repoDir)
     CollectionAssert.DoesNotContain(``paket info --paket-dependencies-dir`` subDir, repoDir)
 
@@ -29,4 +29,3 @@ let ``#3200 info should locate paket.dependencies``() =
 
     CollectionAssert.Contains(``paket info --paket-dependencies-dir`` repoDir, repoDir)
     CollectionAssert.Contains(``paket info --paket-dependencies-dir`` subDir, repoDir)
-

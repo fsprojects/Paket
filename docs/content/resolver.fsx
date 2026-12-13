@@ -62,41 +62,48 @@ resolver strategy for a package:
 *)
 
 type PackageRequirementSource =
-| DependenciesFile of string
-| Package of PackageName * SemVerInfo
+    | DependenciesFile of string
+    | Package of PackageName * SemVerInfo
 
-type ResolverStrategy = Max | Min
+type ResolverStrategy =
+    | Max
+    | Min
 
-type PackageRequirement =
-    { Name : PackageName
-      VersionRequirement : VersionRequirement
-      ResolverStrategy : ResolverStrategy
-      Parent: PackageRequirementSource
-      Sources : PackageSource list }
+type PackageRequirement = {
+    Name: PackageName
+    VersionRequirement: VersionRequirement
+    ResolverStrategy: ResolverStrategy
+    Parent: PackageRequirementSource
+    Sources: PackageSource list
+}
 
 (*** hide ***)
 
 /// Orders the requirement set with a heuristic and selects the next requirement
-let selectNextRequirement (xs: Set<PackageRequirement>) = Some(Seq.head xs,xs)
+let selectNextRequirement (xs: Set<PackageRequirement>) = Some(Seq.head xs, xs)
 
 /// Calls the NuGet API and retrieves all versions for a package
-let getAllVersionsFromNuget (x:PackageName) :SemVerInfo list = []
+let getAllVersionsFromNuget (x: PackageName) : SemVerInfo list = []
 
 /// Checks if the given version is in the specified version range
-let isInRange (vr:VersionRequirement) (v:SemVerInfo) : bool = true
+let isInRange (vr: VersionRequirement) (v: SemVerInfo) : bool = true
 
 // Calls the NuGet API and returns package details for the given package version
-let getPackageDetails(name:PackageName,version:SemVerInfo) : ResolvedPackage = Unchecked.defaultof<_>
+let getPackageDetails (name: PackageName, version: SemVerInfo) : ResolvedPackage = Unchecked.defaultof<_>
 
 /// Looks into the cache if the algorithm already selected that package
-let getSelectedPackageVersion (name:PackageName) (selectedPackageVersions:Set<ResolvedPackage>) : SemVerInfo option = None
+let getSelectedPackageVersion (name: PackageName) (selectedPackageVersions: Set<ResolvedPackage>) : SemVerInfo option =
+    None
 
 /// Puts all dependencies of the package into the open set
-let addDependenciesToOpenSet(packageDetails:ResolvedPackage,closed:Set<PackageRequirement>,stillOpen:Set<PackageRequirement>) : Set<PackageRequirement> = Set.empty
+let addDependenciesToOpenSet
+    (packageDetails: ResolvedPackage, closed: Set<PackageRequirement>, stillOpen: Set<PackageRequirement>)
+    : Set<PackageRequirement> =
+    Set.empty
 
 type Resolution =
-| Ok of Set<ResolvedPackage>
-| Conflict of Set<PackageRequirement>
+    | Ok of Set<ResolvedPackage>
+    | Conflict of Set<PackageRequirement>
 
 (**
 The algorithm works as a
@@ -111,17 +118,20 @@ If the selected requirement results in a conflict then the algorithm backtracks
 in the search tree and selects the next version.
 *)
 
-let rec step(selectedPackageVersions:Set<ResolvedPackage>,
-             closedRequirements:Set<PackageRequirement>,
-             openRequirements:Set<PackageRequirement>) =
+let rec step
+    (
+        selectedPackageVersions: Set<ResolvedPackage>,
+        closedRequirements: Set<PackageRequirement>,
+        openRequirements: Set<PackageRequirement>
+    ) =
 
     match selectNextRequirement openRequirements with
-    | Some(currentRequirement,stillOpen) ->
+    | Some(currentRequirement, stillOpen) ->
         let availableVersions =
             match getSelectedPackageVersion currentRequirement.Name selectedPackageVersions with
             | Some version ->
                 // we already selected a version so we can't pick a different
-                [version]
+                [ version ]
             | None ->
                 // we didn't select a version yet so all versions are possible
                 getAllVersionsFromNuget currentRequirement.Name
@@ -141,12 +151,14 @@ let rec step(selectedPackageVersions:Set<ResolvedPackage>,
         for versionToExplore in sortedVersions do
             match conflictState with
             | Resolution.Conflict _ ->
-                let packageDetails = getPackageDetails(currentRequirement.Name,versionToExplore)
+                let packageDetails = getPackageDetails (currentRequirement.Name, versionToExplore)
 
                 conflictState <-
-                    step(Set.add packageDetails selectedPackageVersions,
-                         Set.add currentRequirement closedRequirements,
-                         addDependenciesToOpenSet(packageDetails,closedRequirements,stillOpen))
+                    step (
+                        Set.add packageDetails selectedPackageVersions,
+                        Set.add currentRequirement closedRequirements,
+                        addDependenciesToOpenSet (packageDetails, closedRequirements, stillOpen)
+                    )
             | Resolution.Ok _ -> ()
 
         conflictState

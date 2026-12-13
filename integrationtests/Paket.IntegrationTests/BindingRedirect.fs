@@ -8,8 +8,10 @@ open System.Text.RegularExpressions
 open Paket
 
 [<Test>]
-let ``install should redirect required assemblies only``() = 
-    use __ = paket "install --redirects --create-new-binding-files" "i001187-binding-redirect" |> fst
+let ``install should redirect required assemblies only`` () =
+    use __ =
+        paket "install --redirects --create-new-binding-files" "i001187-binding-redirect"
+        |> fst
 
     let path = Path.Combine(scenarioTempPath "i001187-binding-redirect")
     let config1Path = Path.Combine(path, "Project1", "app.config")
@@ -21,17 +23,38 @@ let ``install should redirect required assemblies only``() =
     let config3 = File.ReadAllText(config3Path)
     let config4 = File.ReadAllText(config4Path)
 
-    let Albedo = """<assemblyIdentity name="Ploeh.Albedo" publicKeyToken="179ef6dd03497bbd" culture="neutral" />"""
-    let AutoFixture = """<assemblyIdentity name="Ploeh.AutoFixture" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
-    let ``AutoFixture.Idioms`` = """<assemblyIdentity name="Ploeh.AutoFixture.Idioms" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
-    let ``AutoFixture.Xunit`` = """<assemblyIdentity name="Ploeh.AutoFixture.Xunit" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
-    let log4net = """<assemblyIdentity name="log4net" publicKeyToken="669e0ddf0bb1aa2a" culture="neutral" />"""
-    let ``Newtonsoft.Json`` = """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
-    let ``Newtonsoft.Json.Schema`` = """<assemblyIdentity name="Newtonsoft.Json.Schema" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
-    let xunit = """<assemblyIdentity name="xunit" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
-    let ``xunit.extensions`` = """<assemblyIdentity name="xunit.extensions" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
-    let ``Castle.Core`` = """<assemblyIdentity name="Castle.Core" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
-    let ``Castle.Windsor`` = """<assemblyIdentity name="Castle.Windsor" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
+    let Albedo =
+        """<assemblyIdentity name="Ploeh.Albedo" publicKeyToken="179ef6dd03497bbd" culture="neutral" />"""
+
+    let AutoFixture =
+        """<assemblyIdentity name="Ploeh.AutoFixture" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
+
+    let ``AutoFixture.Idioms`` =
+        """<assemblyIdentity name="Ploeh.AutoFixture.Idioms" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
+
+    let ``AutoFixture.Xunit`` =
+        """<assemblyIdentity name="Ploeh.AutoFixture.Xunit" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
+
+    let log4net =
+        """<assemblyIdentity name="log4net" publicKeyToken="669e0ddf0bb1aa2a" culture="neutral" />"""
+
+    let ``Newtonsoft.Json`` =
+        """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
+
+    let ``Newtonsoft.Json.Schema`` =
+        """<assemblyIdentity name="Newtonsoft.Json.Schema" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
+
+    let xunit =
+        """<assemblyIdentity name="xunit" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
+
+    let ``xunit.extensions`` =
+        """<assemblyIdentity name="xunit.extensions" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
+
+    let ``Castle.Core`` =
+        """<assemblyIdentity name="Castle.Core" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
+
+    let ``Castle.Windsor`` =
+        """<assemblyIdentity name="Castle.Windsor" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
 
     config1 |> shouldContainText Albedo
     config1 |> shouldContainText AutoFixture
@@ -72,24 +95,26 @@ let ``install should redirect required assemblies only``() =
     config4.Contains ``Castle.Windsor`` |> shouldEqual false
 
 [<Test>]
-let ``#1195 should report broken app.config``() =
+let ``#1195 should report broken app.config`` () =
     try
         use __ = paket "install --redirects" "i001195-broken-appconfig" |> fst
         failwith "paket should fail"
-    with
-    | exn when exn.Message.Contains("Project1") && exn.Message.Contains("app.config") -> ()
+    with exn when exn.Message.Contains("Project1") && exn.Message.Contains("app.config") ->
+        ()
 
 [<Test>]
-let ``#2408 should report wrong app.config parsing``() =
+let ``#2408 should report wrong app.config parsing`` () =
     try
         use __ = paket "install --redirects" "i002408-indenting-appconfig" |> fst
         failwith "paket should fail"
-    with
-    | exn when exn.Message.Contains("Project1") && exn.Message.Contains("app.config") -> ()
-    
+    with exn when exn.Message.Contains("Project1") && exn.Message.Contains("app.config") ->
+        ()
+
 [<Test>]
-let ``#1218 install should replace paket's binding redirects with required only``() = 
-    use __ = paket "install --redirects --create-new-binding-files" "i001218-binding-redirect" |> fst
+let ``#1218 install should replace paket's binding redirects with required only`` () =
+    use __ =
+        paket "install --redirects --create-new-binding-files" "i001218-binding-redirect"
+        |> fst
 
     let path = Path.Combine(scenarioTempPath "i001218-binding-redirect")
     let config1Path = Path.Combine(path, "Project1", "app.config")
@@ -104,17 +129,38 @@ let ``#1218 install should replace paket's binding redirects with required only`
 
     let paketMark = "<Paket>True</Paket>\s*"
 
-    let Albedo = """<assemblyIdentity name="Ploeh.Albedo" publicKeyToken="179ef6dd03497bbd" culture="neutral" />"""
-    let AutoFixture = """<assemblyIdentity name="Ploeh.AutoFixture" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
-    let ``AutoFixture.Idioms`` = """<assemblyIdentity name="Ploeh.AutoFixture.Idioms" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
-    let ``AutoFixture.Xunit`` = """<assemblyIdentity name="Ploeh.AutoFixture.Xunit" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
-    let log4net = """<assemblyIdentity name="log4net" publicKeyToken="669e0ddf0bb1aa2a" culture="neutral" />"""
-    let ``Newtonsoft.Json`` = """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
-    let ``Newtonsoft.Json.Schema`` = """<assemblyIdentity name="Newtonsoft.Json.Schema" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
-    let xunit = """<assemblyIdentity name="xunit" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
-    let ``xunit.extensions`` = """<assemblyIdentity name="xunit.extensions" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
-    let ``Castle.Core`` = """<assemblyIdentity name="Castle.Core" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
-    let ``Castle.Windsor`` = """<assemblyIdentity name="Castle.Windsor" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
+    let Albedo =
+        """<assemblyIdentity name="Ploeh.Albedo" publicKeyToken="179ef6dd03497bbd" culture="neutral" />"""
+
+    let AutoFixture =
+        """<assemblyIdentity name="Ploeh.AutoFixture" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
+
+    let ``AutoFixture.Idioms`` =
+        """<assemblyIdentity name="Ploeh.AutoFixture.Idioms" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
+
+    let ``AutoFixture.Xunit`` =
+        """<assemblyIdentity name="Ploeh.AutoFixture.Xunit" publicKeyToken="b24654c590009d4f" culture="neutral" />"""
+
+    let log4net =
+        """<assemblyIdentity name="log4net" publicKeyToken="669e0ddf0bb1aa2a" culture="neutral" />"""
+
+    let ``Newtonsoft.Json`` =
+        """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
+
+    let ``Newtonsoft.Json.Schema`` =
+        """<assemblyIdentity name="Newtonsoft.Json.Schema" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
+
+    let xunit =
+        """<assemblyIdentity name="xunit" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
+
+    let ``xunit.extensions`` =
+        """<assemblyIdentity name="xunit.extensions" publicKeyToken="8d05b1bb7a6fdb6c" culture="neutral" />"""
+
+    let ``Castle.Core`` =
+        """<assemblyIdentity name="Castle.Core" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
+
+    let ``Castle.Windsor`` =
+        """<assemblyIdentity name="Castle.Windsor" publicKeyToken="407dd0808d44fbdc" culture="neutral" />"""
 
     Regex.IsMatch(config1, paketMark + Albedo) |> shouldEqual true
     Regex.IsMatch(config1, paketMark + AutoFixture) |> shouldEqual true
@@ -165,15 +211,24 @@ let ``#1218 install should replace paket's binding redirects with required only`
     config4.Contains ``Castle.Windsor`` |> shouldEqual false
 
 [<Test>]
-let ``#1270 redirects from references``() = 
+let ``#1270 redirects from references`` () =
     use __ = paket "install --create-new-binding-files" "i001270-force-redirects" |> fst
     let path = Path.Combine(scenarioTempPath "i001270-force-redirects")
-    let configPath = Path.Combine(path, "MyClassLibrary", "MyClassLibrary2", "app.config")
 
-    let ``FSharp.Core`` = """<assemblyIdentity name="FSharp.Core" publicKeyToken="b03f5f7f11d50a3a" culture="neutral" />"""
-    let AlphaFS = """<assemblyIdentity name="AlphaFS" publicKeyToken="4d31a58f7d7ad5c9" culture="neutral" />"""
-    let ``Newtonsoft.Json`` = """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
-    let ``Newtonsoft.Json.Schema`` = """<assemblyIdentity name="Newtonsoft.Json.Schema" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
+    let configPath =
+        Path.Combine(path, "MyClassLibrary", "MyClassLibrary2", "app.config")
+
+    let ``FSharp.Core`` =
+        """<assemblyIdentity name="FSharp.Core" publicKeyToken="b03f5f7f11d50a3a" culture="neutral" />"""
+
+    let AlphaFS =
+        """<assemblyIdentity name="AlphaFS" publicKeyToken="4d31a58f7d7ad5c9" culture="neutral" />"""
+
+    let ``Newtonsoft.Json`` =
+        """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
+
+    let ``Newtonsoft.Json.Schema`` =
+        """<assemblyIdentity name="Newtonsoft.Json.Schema" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
 
     let config = File.ReadAllText(configPath)
 
@@ -183,11 +238,13 @@ let ``#1270 redirects from references``() =
     config.Contains ``Newtonsoft.Json`` |> shouldEqual false
 
 [<Test>]
-let ``#1574 redirects GAC``() = 
-    use __ = paket "install --clean-redirects"  "i001574-redirect-gac" |> fst
+let ``#1574 redirects GAC`` () =
+    use __ = paket "install --clean-redirects" "i001574-redirect-gac" |> fst
     let path = Path.Combine(scenarioTempPath "i001574-redirect-gac")
     let configPath = Path.Combine(path, "BindingRedirectPaketBug", "App.config")
-    let originalConfigPath = Path.Combine(path, "BindingRedirectPaketBug", "App.config.expected")
+
+    let originalConfigPath =
+        Path.Combine(path, "BindingRedirectPaketBug", "App.config.expected")
 
     let config = File.ReadAllText(configPath) |> normalizeLineEndings
     let originalConfig = File.ReadAllText(originalConfigPath) |> normalizeLineEndings
@@ -196,39 +253,47 @@ let ``#1574 redirects GAC``() =
 
 
 [<Test>]
-let ``#1621 generates binding redirect when references project with another target profile``() =
+let ``#1621 generates binding redirect when references project with another target profile`` () =
     let scenario = "i001621-different-framework"
     use __ = install scenario |> fst
-    let ``NUnit`` = """<assemblyIdentity name="nunit.framework" publicKeyToken="2638cd05610744eb" culture="neutral" />"""
+
+    let ``NUnit`` =
+        """<assemblyIdentity name="nunit.framework" publicKeyToken="2638cd05610744eb" culture="neutral" />"""
+
     let ``NUnit correct version`` = "newVersion=\"3.0.5813.39031\""
-    
+
     let path = Path.Combine(scenarioTempPath scenario, "projectB")
     let configPath = Path.Combine(path, "app.config")
 
     let config = File.ReadAllText(configPath) |> normalizeLineEndings
-    
+
     config |> shouldContainText ``NUnit``
     config |> shouldContainText ``NUnit correct version``
 
 [<Test>]
-let ``#1783 generates binding redirect when assembly with different version of main group``() =
+let ``#1783 generates binding redirect when assembly with different version of main group`` () =
     let scenario = "i001783-different-versions"
     use __ = install scenario |> fst
-    let ``FSharp.Core`` = """<assemblyIdentity name="FSharp.Core" publicKeyToken="b03f5f7f11d50a3a" culture="neutral" />"""
-    let ``Newtonsoft.Json`` = """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
-    
+
+    let ``FSharp.Core`` =
+        """<assemblyIdentity name="FSharp.Core" publicKeyToken="b03f5f7f11d50a3a" culture="neutral" />"""
+
+    let ``Newtonsoft.Json`` =
+        """<assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />"""
+
     let path = Path.Combine(scenarioTempPath scenario, "projectB")
     let configPath = Path.Combine(path, "app.config")
 
     let config = File.ReadAllText(configPath) |> normalizeLineEndings
-    
+
     config |> shouldContainText ``Newtonsoft.Json``
 
 [<Test>]
-let ``#4485 does not warn about FSharp.Core redirects when the framework comes from Directory.Build.props``() =
+let ``#4485 does not warn about FSharp.Core redirects when the framework comes from Directory.Build.props`` () =
     let scenario = "i004485-fsharp-core-warning-inherited-framework"
     let cleanup, output = paket "install" scenario
     use __ = cleanup
+
     let warnsAbout (project: string) =
         output.Split('\n')
         |> Array.exists (fun line -> line.Contains "without specifying \"redirects: force\"" && line.Contains project)

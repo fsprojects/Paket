@@ -8,11 +8,14 @@ let getLockFileFromDependenciesFile dependenciesFileName =
     let lockFileName = DependenciesFile.FindLockfile dependenciesFileName
     LockFile.LoadFrom lockFileName.FullName
 
-let listPackages (packages: System.Collections.Generic.KeyValuePair<GroupName*PackageName, PackageResolver.PackageInfo> seq) =
+let listPackages
+    (packages: System.Collections.Generic.KeyValuePair<GroupName * PackageName, PackageResolver.PackageInfo> seq)
+    =
     packages
     |> Seq.map (fun kv ->
-        let groupName,packageName = kv.Key
-        groupName.ToString(),packageName.ToString(),kv.Value.Version.ToString())
+        let groupName, packageName = kv.Key
+        groupName.ToString(), packageName.ToString(), kv.Value.Version.ToString()
+    )
     |> Seq.toList
 
 let getAllInstalledPackagesFromLockFile (lockFile: LockFile) =
@@ -26,13 +29,20 @@ let getInstalledPackageModel (lockFile: LockFile) (QualifiedPackageName(groupNam
         | None -> failwithf "Package %O is not installed in group %O." packageName groupName
         | Some resolvedPackage ->
             let packageName = resolvedPackage.Name
-            let storage = defaultArg resolvedPackage.Settings.StorageConfig PackagesFolderGroupConfig.Default
+
+            let storage =
+                defaultArg resolvedPackage.Settings.StorageConfig PackagesFolderGroupConfig.Default
+
             let includeVersion = defaultArg resolvedPackage.Settings.IncludeVersionInPath false
-            let resolvedConfig = storage.Resolve lockFile.RootPath groupName packageName resolvedPackage.Version includeVersion
+
+            let resolvedConfig =
+                storage.Resolve lockFile.RootPath groupName packageName resolvedPackage.Version includeVersion
+
             let folder =
                 match resolvedConfig.Path with
                 | Some f -> f
                 | None -> NuGetCache.GetTargetUserFolder packageName resolvedPackage.Version
+
             let kind =
                 match resolvedPackage.Kind with
                 | PackageResolver.ResolvedPackageKind.Package -> InstallModelKind.Package
@@ -43,25 +53,34 @@ let getInstalledPackageModel (lockFile: LockFile) (QualifiedPackageName(groupNam
                 resolvedPackage.Version,
                 kind,
                 Paket.Requirements.FrameworkRestriction.NoRestriction,
-                NuGet.GetContent(folder).Force())
+                NuGet.GetContent(folder).Force()
+            )
 
-let getRuntimeGraph (lockFile: LockFile) (groupName:GroupName) =
+let getRuntimeGraph (lockFile: LockFile) (groupName: GroupName) =
     lockFile.Groups
     |> Map.tryFind groupName
     |> Option.toList
     |> Seq.collect (fun group -> group.Resolution |> Map.toSeq)
     |> Seq.map snd
     |> Seq.choose (fun p ->
-        let groupFolder = if groupName = Constants.MainDependencyGroup then "" else "/" + groupName.ToString()
-        let runtimeJson = sprintf "%s/packages%s/%O/runtime.json" lockFile.RootPath groupFolder p.Name
+        let groupFolder =
+            if groupName = Constants.MainDependencyGroup then
+                ""
+            else
+                "/" + groupName.ToString()
+
+        let runtimeJson =
+            sprintf "%s/packages%s/%O/runtime.json" lockFile.RootPath groupFolder p.Name
+
         if File.Exists runtimeJson then
             let data = File.ReadAllText runtimeJson
-            Some (RuntimeGraphParser.readRuntimeGraph data)
+            Some(RuntimeGraphParser.readRuntimeGraph data)
         else
-            None)
+            None
+    )
     |> RuntimeGraph.mergeSeq
 
-let getRuntimePackages rid (lockFile:LockFile) (groupName:GroupName) =
+let getRuntimePackages rid (lockFile: LockFile) (groupName: GroupName) =
     let g = getRuntimeGraph lockFile groupName
 
     lockFile.Groups
@@ -72,13 +91,13 @@ let getRuntimePackages rid (lockFile:LockFile) (groupName:GroupName) =
     |> Seq.collect (fun p -> RuntimeGraph.findRuntimeDependencies rid p.Name g)
     |> Seq.toList
 
-let resolveFrameworkForScriptGeneration (dependencies: DependenciesFile) = lazy (
-    dependencies.Groups
-        |> Seq.map (fun f -> f.Value.Options.Settings.FrameworkRestrictions)
-        |> Seq.map(fun restrictions ->
-            match restrictions with
-            | Paket.Requirements.AutoDetectFramework -> failwithf "couldn't detect framework"
-            | Paket.Requirements.ExplicitRestriction list -> list.RepresentedFrameworks
-          )
-        |> Seq.concat
-    )
+let resolveFrameworkForScriptGeneration (dependencies: DependenciesFile) =
+    lazy
+        (dependencies.Groups
+         |> Seq.map (fun f -> f.Value.Options.Settings.FrameworkRestrictions)
+         |> Seq.map (fun restrictions ->
+             match restrictions with
+             | Paket.Requirements.AutoDetectFramework -> failwithf "couldn't detect framework"
+             | Paket.Requirements.ExplicitRestriction list -> list.RepresentedFrameworks
+         )
+         |> Seq.concat)
