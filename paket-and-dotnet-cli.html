@@ -291,6 +291,23 @@ If you want to use such variables, (e.g. specified in <code>Directory.Build.prop
 </code></pre></td></tr></table>
 <p>Be aware though that this might slow Paket restore process for solutions with many projects.
 To find out more check out <a href="https://github.com/fsprojects/Paket/pull/3527">this issue</a>.</p>
+<h4><a name="Package-pruning" class="anchor" href="#Package-pruning">Package pruning</a></h4>
+<p>With the .NET 10 SDK, NuGet leaves out of the restore the transitive packages that the framework provides, such as
+<code>System.Memory</code> on <code>net10.0</code>: this is
+<a href="https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files#prunepackagereference">package pruning</a>.
+It applies to the projects for .NET 10 or later, and to all the frameworks of a project as soon as one of them is .NET 10
+or later.</p>
+<p>Paket passes each package of <code>paket.lock</code> that the project uses to NuGet as a <code>PackageReference</code>, to pin its version.
+NuGet keeps a <code>PackageReference</code> in the restore, but uses none of its assets when the framework provides the package: the
+build takes the assemblies of the framework, as in a NuGet project. The transitive packages of <code>paket.lock</code> are still
+downloaded, though, and NuGetAudit still checks them. For the transitive packages, Paket adds NU1510 to the <code>NoWarn</code> of
+the <code>PackageReference</code>, so that NuGet doesn't warn that it is unnecessary. When NuGetAudit reports a vulnerability for a
+transitive package that the framework provides, add it to <code>paket.dependencies</code> with a version that has the fix, or
+suppress the advisory with <code>&lt;NuGetAuditSuppress Include="&lt;advisory URL&gt;" /&gt;</code>, since the build doesn't use its assemblies.</p>
+<p>With central package management (<code>ManagePackageVersionsCentrally</code>), Paket writes no <code>PackageReference</code> for the transitive
+packages: NuGet resolves them itself, and prunes them.</p>
+<p>A package of <code>paket.references</code> that the framework provides still gets NU1510, as in a NuGet project: remove it from
+<code>paket.references</code>. NuGet doesn't warn when another framework of the project still needs the package, such as <code>net48</code>.</p>
 <h3><a name="Updating-packages" class="anchor" href="#Updating-packages">Updating packages</a></h3>
 <p>If you want to update packages you can use the
 <a href="paket-update.html"><code>paket update</code> command</a>:</p>
@@ -378,6 +395,11 @@ read about it in the
   <li class="level-4">
     <a href="#Global-restore">
       Global restore
+    </a>
+  </li>
+  <li class="level-4">
+    <a href="#Package-pruning">
+      Package pruning
     </a>
   </li>
   <li class="level-3">

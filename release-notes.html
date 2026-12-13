@@ -202,6 +202,12 @@
 <main>
     <div id="content">
         <h4><a name="Unreleased" class="anchor" href="#Unreleased">Unreleased</a></h4>
+<h4><a name="12-0-2" class="anchor" href="#12-0-2">12.0.2</a></h4>
+<ul>
+<li>fix: With the .NET 10 SDK, the restore of a project for .NET 10 no longer warns "NU1510: PackageReference System.Memory will not be pruned" for the transitive packages of <code>paket.lock</code> that the framework provides: <code>Paket.Restore.targets</code> writes a <code>PackageReference</code> for them, to pin the version of <code>paket.lock</code>, and now adds NU1510 to its <code>NoWarn</code>. NuGet still warns for a package of <code>paket.references</code> that the framework provides, as for a <code>PackageReference</code> of a NuGet project: remove it from <code>paket.references</code>. A <code>NoWarn</code> of NU1510 that a project added for the transitive packages can go, so that NuGet warns again for the packages of <code>paket.references</code> - <a href="https://github.com/fsprojects/Paket/issues/4307">https://github.com/fsprojects/Paket/issues/4307</a></li>
+<li>fix: Paket no longer fails with "Value cannot be null. (Parameter 'path1')" outside Windows when <code>HOME</code> isn't set, as for <code>root</code> in some CI containers, nor on Windows when neither <code>USERPROFILE</code> nor <code>HOME</code> is set: it takes the home folder that .NET finds for the account, from the password database outside Windows, and fails asking to set <code>HOME</code> when there is none. An empty <code>HOME</code> counts as not set: with one, Paket created <code>.local/share/Nuget/Cache</code> in the current folder - <a href="https://github.com/fsprojects/Paket/issues/3791">https://github.com/fsprojects/Paket/issues/3791</a></li>
+<li>fix: Paket merges the lines of <code>paket.references</code> that list the same package, as <code>Foo specific_version: false</code> then <code>Foo embed_interop_types: true</code>: it took only the settings of the last one, and the restore of an SDK-style project failed with "Package Foo is referenced more than once". When two lines set the same setting, the later line wins, except for the framework restrictions, which add up - <a href="https://github.com/fsprojects/Paket/issues/4329">https://github.com/fsprojects/Paket/issues/4329</a></li>
+</ul>
 <h4><a name="12-0-1" class="anchor" href="#12-0-1">12.0.1</a></h4>
 <ul>
 <li>deps(BREAKING): Replace Chessie with FsToolkit.ErrorHandling in Paket.Core. Recompile callers of affected APIs and replace Chessie patterns and helpers with F# <code>Ok</code> and <code>Error</code>. <code>CredsMigrationMode.Parse</code> returns one error, and <code>LockFile.GetPackageHullSafe</code> returns a list of errors - <a href="https://github.com/fsprojects/Paket/pull/4513">https://github.com/fsprojects/Paket/pull/4513</a></li>
@@ -3498,6 +3504,11 @@ BREAKING CHANGE: Removed --hard parameter from all commands.
   <li class="level-4">
     <a href="#Unreleased">
       Unreleased
+    </a>
+  </li>
+  <li class="level-4">
+    <a href="#12-0-2">
+      12.0.2
     </a>
   </li>
   <li class="level-4">
