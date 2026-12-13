@@ -255,8 +255,8 @@ let ``#4307 restore keeps the transitive packages that the framework provides wi
         [ "net10.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ]
           "net8.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ] ]
 
-/// The property PaketPropsLoaded, and the values of a metadata, as NoWarn, of each PackageReference item that
-/// CollectPackageReferences gives, as a set, as NuGet reads them
+/// The property PaketPropsLoaded, and the value of a metadata, as NoWarn, of each PackageReference item that
+/// CollectPackageReferences gives, as NuGet reads them
 let private packageReferenceMetadata (metadata: string) msbuildArgs projectDir =
     let output =
         directDotnet true (sprintf "msbuild %s -t:CollectPackageReferences -getItem:PackageReference -getProperty:PaketPropsLoaded" msbuildArgs) projectDir
@@ -272,11 +272,17 @@ let private packageReferenceMetadata (metadata: string) msbuildArgs projectDir =
                     match item.TryGetProperty metadata with
                     | true, value -> value.GetString()
                     | _ -> ""
-                package, value.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries) |> Set.ofArray ]
+                package, value ]
         |> List.sort
     paketPropsLoaded, values
 
-let private packageReferenceNoWarns msbuildArgs projectDir = packageReferenceMetadata "NoWarn" msbuildArgs projectDir
+/// The property PaketPropsLoaded, and the codes of the NoWarn of each PackageReference item, as a set
+let private packageReferenceNoWarns msbuildArgs projectDir =
+    let paketPropsLoaded, noWarns = packageReferenceMetadata "NoWarn" msbuildArgs projectDir
+    paketPropsLoaded,
+    noWarns
+    |> List.map (fun (package, noWarn: string) ->
+        package, noWarn.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries) |> Set.ofArray)
 
 [<Test>]
 let ``#4307 design-time builds suppress NU1510 for the transitive packages only``() =
@@ -346,8 +352,8 @@ let ``Restore excludes the assets of each setting of a package that has several`
     let wd = scenarioTempPath scenario
     directDotnet true "restore test.csproj" wd |> ignore
 
-    let excludeAssets =
-        [ "FSharp.Core", set [ "runtime"; "contentFiles"; "build"; "buildMultitargeting"; "buildTransitive" ] ]
+    // The exact value, so that an empty or a repeated entry shows
+    let excludeAssets = [ "FSharp.Core", "runtime;contentFiles;build;buildMultitargeting;buildTransitive" ]
     // In a build, the PackageReference items come from Paket.Restore.targets
     packageReferenceMetadata "ExcludeAssets" "test.csproj" wd |> snd |> shouldEqual excludeAssets
     // In a design-time build, they come from the paket.props of the restore
