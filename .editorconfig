@@ -6,3 +6,12 @@ root = true
 [*.cs]
 indent_style = space
 indent_size = 4
+
+[*.{fs,fsi,fsx}]
+indent_style = space
+indent_size = 4
+max_line_length = 120
+end_of_line = lf
+fsharp_multiline_bracket_style = stroustrup
+fsharp_bar_before_discriminated_union_declaration = true
+fsharp_multi_line_lambda_closing_newline = true
