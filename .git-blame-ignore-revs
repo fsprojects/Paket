@@ -1,0 +1,5 @@
+# Commits that git blame skips, such as the reformatting of the whole code base.
+# GitHub reads this file; for git blame: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: format the F# code with Fantomas
+c54ec17c0297479e35db745978c16f0469964eb4

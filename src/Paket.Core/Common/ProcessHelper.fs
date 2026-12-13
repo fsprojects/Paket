@@ -11,30 +11,34 @@ open System.Collections.Generic
 let tryFindFile dirs file =
     let files =
         dirs
-        |> Seq.map (fun (path : string) ->
+        |> Seq.map (fun (path: string) ->
             try
-               let dir =
-                 DirectoryInfo(
-                   path
-                    .Replace("[ProgramFiles]",ProgramFiles)
-                    .Replace("[ProgramFilesX86]",ProgramFilesX86)
-                    .Replace("[SystemRoot]",SystemRoot))
+                let dir =
+                    DirectoryInfo(
+                        path
+                            .Replace("[ProgramFiles]", ProgramFiles)
+                            .Replace("[ProgramFilesX86]", ProgramFilesX86)
+                            .Replace("[SystemRoot]", SystemRoot)
+                    )
 
-               if not dir.Exists then ""
-               else
-                   let fi = FileInfo(Path.Combine(dir.FullName,file))
-                   if fi.Exists then fi.FullName
-                   else ""
-            with
-            | exn ->
+                if not dir.Exists then
+                    ""
+                else
+                    let fi = FileInfo(Path.Combine(dir.FullName, file))
+                    if fi.Exists then fi.FullName else ""
+            with exn ->
                 Logging.verbosefn "Exception while searching %s in %s:" file path
                 Logging.verbosefn "%O" exn
 
-                "")
+                ""
+        )
         |> Seq.filter ((<>) "")
         |> Seq.cache
-    if not (Seq.isEmpty files) then Some(Seq.head files)
-    else None
+
+    if not (Seq.isEmpty files) then
+        Some(Seq.head files)
+    else
+        None
 
 /// <summary>Searches the given directories for the given file, failing if not found.</summary>
 /// <exclude/>
@@ -45,22 +49,25 @@ let findFile dirs file =
 
 /// Retrieves the environment variable or None
 let environVarOrNone name =
-    let var = name
-              |> Environment.GetEnvironmentVariable
-              |> Environment.ExpandEnvironmentVariables
+    let var =
+        name
+        |> Environment.GetEnvironmentVariable
+        |> Environment.ExpandEnvironmentVariables
 
-    if String.IsNullOrEmpty var then None
-    else Some var
+    if String.IsNullOrEmpty var then None else Some var
 
 /// Splits the entries of an environment variable and removes the empty ones.
 let splitEnvironVar name =
     let var = environVarOrNone name
-    if var = None then [ ]
-    else var.Value.Split([| Path.PathSeparator |]) |> Array.toList
+
+    if var = None then
+        []
+    else
+        var.Value.Split([| Path.PathSeparator |]) |> Array.toList
 
 
 /// Detects whether the given path does not contains invalid characters.
-let isValidPath (path:string) =
+let isValidPath (path: string) =
     Path.GetInvalidPathChars()
     |> Array.filter (fun char -> path.Contains(char.ToString()))
     |> Array.isEmpty
@@ -76,20 +83,20 @@ let pathDirectories =
 /// path to the file.
 /// ## Parameters
 ///  - `file` - The file to locate
-let tryFindFileOnPath (file : string) : string option =
-    pathDirectories
-    |> Seq.append [ "." ]
-    |> fun path -> tryFindFile path file
+let tryFindFileOnPath (file: string) : string option =
+    pathDirectories |> Seq.append [ "." ] |> fun path -> tryFindFile path file
 
 /// Modifies the ProcessStartInfo according to the platform semantics
-let platformInfoAction (psi : ProcessStartInfo) =
+let platformInfoAction (psi: ProcessStartInfo) =
     if psi.FileName.ToLowerInvariant().EndsWith(".dll") then
         // Run DotNetCore
         let exeName = if isUnix then "dotnet" else "dotnet.exe"
+
         let dotnetExe =
             match tryFindFileOnPath exeName with
             | Some exe -> exe
             | None -> exeName
+
         psi.Arguments <- "\"" + psi.FileName + "\" " + psi.Arguments
         psi.FileName <- dotnetExe
 
@@ -97,7 +104,7 @@ let platformInfoAction (psi : ProcessStartInfo) =
 
 /// <summary>Tries to find the tool in the given paths, separated by ;. If no path has the right tool we are trying the PATH system variable.</summary>
 /// <exclude/>
-let tryFindPath (paths : string) tool =
+let tryFindPath (paths: string) tool =
     match tryFindFile (paths.Split([| ';' |], StringSplitOptions.RemoveEmptyEntries)) tool with
     | Some path -> Some path
     | None -> tryFindFileOnPath tool
@@ -110,7 +117,7 @@ let findPath paths tool =
     | None -> tool
 
 /// <exclude/>
-let start (proc : Process) =
+let start (proc: Process) =
     platformInfoAction proc.StartInfo
     proc.Start() |> ignore
 
@@ -122,51 +129,71 @@ let start (proc : Process) =
 ///  - `silent` - If this flag is set then the process output is redirected to the given output functions `errorF` and `messageF`.
 ///  - `errorF` - A function which will be called with the error log.
 ///  - `messageF` - A function which will be called with the message log.
-let ExecProcessWithLambdas configProcessStartInfoF (timeOut : TimeSpan) silent errorF messageF =
+let ExecProcessWithLambdas configProcessStartInfoF (timeOut: TimeSpan) silent errorF messageF =
     use proc = new Process()
     proc.StartInfo.UseShellExecute <- false
     configProcessStartInfoF proc.StartInfo
     platformInfoAction proc.StartInfo
+
     if String.IsNullOrEmpty proc.StartInfo.WorkingDirectory |> not then
         if Directory.Exists proc.StartInfo.WorkingDirectory |> not then
-            failwithf "Start of process %s failed. WorkingDir %s does not exist." proc.StartInfo.FileName
+            failwithf
+                "Start of process %s failed. WorkingDir %s does not exist."
+                proc.StartInfo.FileName
                 proc.StartInfo.WorkingDirectory
+
     if silent then
         proc.StartInfo.RedirectStandardOutput <- true
         proc.StartInfo.RedirectStandardError <- true
+
         proc.ErrorDataReceived.Add(fun d ->
-            if d.Data <> null then errorF d.Data)
+            if d.Data <> null then
+                errorF d.Data
+        )
+
         proc.OutputDataReceived.Add(fun d ->
-            if d.Data <> null then messageF d.Data)
+            if d.Data <> null then
+                messageF d.Data
+        )
+
     try
         start proc
-    with exn -> raise (Exception(sprintf "Start of process %s failed." proc.StartInfo.FileName, exn))
+    with exn ->
+        raise (Exception(sprintf "Start of process %s failed." proc.StartInfo.FileName, exn))
+
     if silent then
         proc.BeginErrorReadLine()
         proc.BeginOutputReadLine()
-    if timeOut = TimeSpan.MaxValue then proc.WaitForExit()
-    else
-        if not (proc.WaitForExit(int timeOut.TotalMilliseconds)) then
-            let inner =
-                try
-                    proc.Kill()
-                    null
-                with exn -> exn
-            raise (Exception(sprintf "Process %s %s timed out." proc.StartInfo.FileName proc.StartInfo.Arguments, inner))
+
+    if timeOut = TimeSpan.MaxValue then
+        proc.WaitForExit()
+    else if not (proc.WaitForExit(int timeOut.TotalMilliseconds)) then
+        let inner =
+            try
+                proc.Kill()
+                null
+            with exn ->
+                exn
+
+        raise (Exception(sprintf "Process %s %s timed out." proc.StartInfo.FileName proc.StartInfo.Arguments, inner))
     // See http://stackoverflow.com/a/16095658/1149924 why WaitForExit must be called twice.
     proc.WaitForExit()
     proc.ExitCode
 
 /// A process result including error code, message log and errors.
-type ProcessResult =
-    { ExitCode : int
-      Messages : List<string>
-      Errors : List<string> }
+type ProcessResult = {
+    ExitCode: int
+    Messages: List<string>
+    Errors: List<string>
+} with
+
     member x.OK = x.ExitCode = 0
-    static member New exitCode messages errors =
-        { ExitCode = exitCode
-          Messages = messages
-          Errors = errors }
+
+    static member New exitCode messages errors = {
+        ExitCode = exitCode
+        Messages = messages
+        Errors = errors
+    }
 
 /// Runs the given process and returns the process result.
 /// ## Parameters
@@ -176,11 +203,15 @@ type ProcessResult =
 let ExecProcessAndReturnMessages configProcessStartInfoF timeOut =
     let errors = new List<_>()
     let messages = new List<_>()
-    let exitCode = ExecProcessWithLambdas configProcessStartInfoF timeOut true errors.Add messages.Add
+
+    let exitCode =
+        ExecProcessWithLambdas configProcessStartInfoF timeOut true errors.Add messages.Add
+
     ProcessResult.New exitCode messages errors
 
 /// Converts a sequence of strings to a string with delimiters
-let inline separated (delimiter: string) (items : string seq) = String.Join(delimiter, Array.ofSeq items)
+let inline separated (delimiter: string) (items: string seq) =
+    String.Join(delimiter, Array.ofSeq items)
 
 /// Converts a sequence of strings into a string separated with line ends
 let inline toLines text = separated Environment.NewLine text
@@ -190,18 +221,22 @@ let fireAndForget configProcessStartInfoF =
     use proc = new Process()
     proc.StartInfo.UseShellExecute <- false
     configProcessStartInfoF proc.StartInfo
+
     try
         start proc
-    with exn -> raise (Exception(sprintf "Start of process %s failed." proc.StartInfo.FileName, exn))
+    with exn ->
+        raise (Exception(sprintf "Start of process %s failed." proc.StartInfo.FileName, exn))
 
 /// Runs the given process, waits for its completion and returns if it succeeded.
 let directExec configProcessStartInfoF =
     use proc = new Process()
     proc.StartInfo.UseShellExecute <- false
     configProcessStartInfoF proc.StartInfo
+
     try
         start proc
-    with exn -> raise (Exception(sprintf "Start of process %s failed." proc.StartInfo.FileName, exn))
+    with exn ->
+        raise (Exception(sprintf "Start of process %s failed." proc.StartInfo.FileName, exn))
+
     proc.WaitForExit()
     proc.ExitCode = 0
-

@@ -7,7 +7,8 @@ open Paket.Requirements
 open Paket.Domain
 open Paket.TestHelpers
 
-let expected = """
+let expected =
+    """
 <Choose xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <When Condition="$(TargetFrameworkIdentifier) == '.NETFramework' And $(TargetFrameworkVersion) == 'v4.6'">
     <ItemGroup>
@@ -66,37 +67,57 @@ let expected = """
 </Choose>"""
 
 [<Test>]
-let ``should generate Xml for System.Security.Cryptography.Algorithms in CSharp project``() =
-    ensureDir()
-    let model =
-        createInstallModelFromLibs(PackageName "System.Security.Cryptography.Algorithms", SemVer.Parse "1.2.0", InstallModelKind.Package, FrameworkRestriction.NoRestriction,
-            [ @"..\System.Security.Cryptography.Algorithms\lib\net46\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\lib\net461\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\lib\net463\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\ref\net46\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\ref\net461\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\ref\net463\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\ref\netstandard1.3\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\ref\netstandard1.4\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\ref\netstandard1.6\System.Security.Cryptography.Algorithms.dll"
+let ``should generate Xml for System.Security.Cryptography.Algorithms in CSharp project`` () =
+    ensureDir ()
 
-              @"..\System.Security.Cryptography.Algorithms\runtimes\unix\lib\netstandard1.6\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\net46\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\net461\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\net463\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\netcore50\System.Security.Cryptography.Algorithms.dll"
-              @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\netstandard1.6\System.Security.Cryptography.Algorithms.dll" ]
+    let model =
+        createInstallModelFromLibs (
+            PackageName "System.Security.Cryptography.Algorithms",
+            SemVer.Parse "1.2.0",
+            InstallModelKind.Package,
+            FrameworkRestriction.NoRestriction,
+            [
+                @"..\System.Security.Cryptography.Algorithms\lib\net46\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\lib\net461\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\lib\net463\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\ref\net46\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\ref\net461\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\ref\net463\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\ref\netstandard1.3\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\ref\netstandard1.4\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\ref\netstandard1.6\System.Security.Cryptography.Algorithms.dll"
+
+                @"..\System.Security.Cryptography.Algorithms\runtimes\unix\lib\netstandard1.6\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\net46\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\net461\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\net463\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\netcore50\System.Security.Cryptography.Algorithms.dll"
+                @"..\System.Security.Cryptography.Algorithms\runtimes\win\lib\netstandard1.6\System.Security.Cryptography.Algorithms.dll"
+            ]
             |> Paket.InstallModel.ProcessingSpecs.fromLegacyList @"..\System.Security.Cryptography.Algorithms\",
             [],
             [],
-            Nuspec.All)
+            Nuspec.All
+        )
 
-    let project = ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+    let project =
+        ProjectFile.TryLoad("./ProjectFile/TestData/EmptyCsharpGuid.csprojtest")
+
     Assert.IsTrue(project.IsSome)
-    let ctx = project.Value.GenerateXml(model, System.Collections.Generic.HashSet<_>(),Map.empty,None,None,None,true,KnownTargetProfiles.AllProfiles,None)
-    let result =
-      ctx.ChooseNodes
-      |> (fun n -> n.Head.OuterXml)
-      |> normalizeXml
+
+    let ctx =
+        project.Value.GenerateXml(
+            model,
+            System.Collections.Generic.HashSet<_>(),
+            Map.empty,
+            None,
+            None,
+            None,
+            true,
+            KnownTargetProfiles.AllProfiles,
+            None
+        )
+
+    let result = ctx.ChooseNodes |> (fun n -> n.Head.OuterXml) |> normalizeXml
     let expectedXml = normalizeXml expected
     result |> shouldEqual expectedXml

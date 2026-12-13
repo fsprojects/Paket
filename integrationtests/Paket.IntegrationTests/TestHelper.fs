@@ -11,10 +11,15 @@ open System.IO.Compression
 open System.Diagnostics
 open Paket.Logging
 
-let (@@) path1 (path2:string) = Path.Combine(path1, path2.TrimStart [|'\\'; '/'|])
-let (</>) (path1:string) (path2:string) = Path.Combine(path1, path2)
-let FullName (path:string) = Path.GetFullPath path
-let checkFileExists fileName = if not (File.Exists fileName) then failwithf "File %s does not exist." fileName
+let (@@) path1 (path2: string) =
+    Path.Combine(path1, path2.TrimStart [| '\\'; '/' |])
+
+let (</>) (path1: string) (path2: string) = Path.Combine(path1, path2)
+let FullName (path: string) = Path.GetFullPath path
+
+let checkFileExists fileName =
+    if not (File.Exists fileName) then
+        failwithf "File %s does not exist." fileName
 
 /// Copies the files of source, with their subfolders, into target
 let copyDir target source =
@@ -29,22 +34,36 @@ let execProcess (configure: ProcessStartInfo -> unit) (timeout: TimeSpan) silent
     use proc = new Process()
     proc.StartInfo.UseShellExecute <- false
     configure proc.StartInfo
+
     if silent then
         proc.StartInfo.RedirectStandardOutput <- true
         proc.StartInfo.RedirectStandardError <- true
-        proc.ErrorDataReceived.Add(fun d -> if not (isNull d.Data) then errorF d.Data)
-        proc.OutputDataReceived.Add(fun d -> if not (isNull d.Data) then messageF d.Data)
+
+        proc.ErrorDataReceived.Add(fun d ->
+            if not (isNull d.Data) then
+                errorF d.Data
+        )
+
+        proc.OutputDataReceived.Add(fun d ->
+            if not (isNull d.Data) then
+                messageF d.Data
+        )
+
     try
         proc.Start() |> ignore
-    with exn -> failwithf "Start of process %s failed. %s" proc.StartInfo.FileName exn.Message
+    with exn ->
+        failwithf "Start of process %s failed. %s" proc.StartInfo.FileName exn.Message
+
     if silent then
         proc.BeginErrorReadLine()
         proc.BeginOutputReadLine()
+
     if not (proc.WaitForExit(int timeout.TotalMilliseconds)) then
         try
             proc.Kill()
         with _ ->
             traceErrorfn "Could not kill process %s %s after timeout." proc.StartInfo.FileName proc.StartInfo.Arguments
+
         failwithf "Process %s %s timed out." proc.StartInfo.FileName proc.StartInfo.Arguments
     // The overload without a timeout also waits for the end of the redirected streams
     proc.WaitForExit()
@@ -52,22 +71,31 @@ let execProcess (configure: ProcessStartInfo -> unit) (timeout: TimeSpan) silent
 
 let disableScenarioCleanup = false // change to true to debug a single test temporarily.
 
-let isLiveUnitTesting = AppDomain.CurrentDomain.GetAssemblies() |> Seq.exists (fun a -> a.GetName().Name = "Microsoft.CodeAnalysis.LiveUnitTesting.Runtime")
+let isLiveUnitTesting =
+    AppDomain.CurrentDomain.GetAssemblies()
+    |> Seq.exists (fun a -> a.GetName().Name = "Microsoft.CodeAnalysis.LiveUnitTesting.Runtime")
 
 let dotnetToolPath =
     match Environment.GetEnvironmentVariable "DOTNET_EXE_PATH" with
-    | null | "" -> "dotnet"
+    | null
+    | "" -> "dotnet"
     | s -> s
 
 let paketToolPath =
     dotnetToolPath, FullName(__SOURCE_DIRECTORY__ + "../../../bin/net10.0/paket.dll")
 
-let integrationTestPath = FullName(__SOURCE_DIRECTORY__ + "../../../integrationtests/scenarios")
-let scenarioTempPath scenario = Path.Combine(integrationTestPath,scenario,"temp")
-let originalScenarioPath scenario = Path.Combine(integrationTestPath,scenario,"before")
+let integrationTestPath =
+    FullName(__SOURCE_DIRECTORY__ + "../../../integrationtests/scenarios")
+
+let scenarioTempPath scenario =
+    Path.Combine(integrationTestPath, scenario, "temp")
+
+let originalScenarioPath scenario =
+    Path.Combine(integrationTestPath, scenario, "before")
 
 let cleanup scenario =
     let scenarioPath = scenarioTempPath scenario
+
     try
         CleanDir scenarioPath
     with e ->
@@ -88,36 +116,46 @@ let createScenarioDir scenario =
     scenarioPath
 
 let prepare scenario =
-    if isLiveUnitTesting then Assert.Inconclusive("Integration tests are disabled when in a Live-Unit-Session")
+    if isLiveUnitTesting then
+        Assert.Inconclusive("Integration tests are disabled when in a Live-Unit-Session")
     //if scenarios.Count > 10 then
     //    cleanupAllScenarios()
 
     //scenarios.Add scenario
-    let cleanup =
-        { new System.IDisposable with
+    let cleanup = {
+        new System.IDisposable with
             member x.Dispose() =
                 if not disableScenarioCleanup then
                     try
                         cleanup scenario
-                    with e -> eprintfn "Error in test cleanup (Dispose): %O" e }
+                    with e ->
+                        eprintfn "Error in test cleanup (Dispose): %O" e
+    }
+
     let mutable shouldDispose = cleanup
+
     try
         let originalScenarioPath = originalScenarioPath scenario
         let scenarioPath = createScenarioDir scenario
         copyDir scenarioPath originalScenarioPath
 
-        for ext in ["fsproj";"csproj";"vcxproj";"template";"json"] do
+        for ext in [ "fsproj"; "csproj"; "vcxproj"; "template"; "json" ] do
             for file in Directory.GetFiles(scenarioPath, (sprintf "*.%stemplate" ext), SearchOption.AllDirectories) do
                 File.Move(file, Path.ChangeExtension(file, ext))
+
         shouldDispose <- null
         cleanup
     finally
-        if not (isNull shouldDispose) then shouldDispose.Dispose()
+        if not (isNull shouldDispose) then
+            shouldDispose.Dispose()
 
 
 let private copyRestoreTargets scenario =
     let tmpPaketFolder = (scenarioTempPath scenario) @@ ".paket"
-    let targetsFile = FullName(__SOURCE_DIRECTORY__ + "../../../src/Paket.Core/embedded/Paket.Restore.targets")
+
+    let targetsFile =
+        FullName(__SOURCE_DIRECTORY__ + "../../../src/Paket.Core/embedded/Paket.Restore.targets")
+
     if (not (Directory.Exists tmpPaketFolder)) then
         Directory.CreateDirectory tmpPaketFolder |> ignore
 
@@ -139,11 +177,18 @@ let paketToolPackageVersion = "0.0.0-integrationtest"
 let private packTool folder =
     let toolDir = FullName(__SOURCE_DIRECTORY__ + "../../../bin/net10.0")
     Directory.CreateDirectory folder |> ignore
-    use zip = ZipFile.Open(folder @@ $"Paket.%s{paketToolPackageVersion}.nupkg", ZipArchiveMode.Create)
-    let addText (name:string) (text:string) =
+
+    use zip =
+        ZipFile.Open(folder @@ $"Paket.%s{paketToolPackageVersion}.nupkg", ZipArchiveMode.Create)
+
+    let addText (name: string) (text: string) =
         use writer = new StreamWriter(zip.CreateEntry(name).Open())
         writer.Write text
-    addText "Paket.nuspec" (sprintf """<?xml version="1.0" encoding="utf-8"?>
+
+    addText
+        "Paket.nuspec"
+        (sprintf
+            """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
   <metadata>
     <id>Paket</id>
@@ -155,16 +200,23 @@ let private packTool folder =
     </packageTypes>
   </metadata>
 </package>
-""" paketToolPackageVersion)
-    addText "tools/net10.0/any/DotnetToolSettings.xml" """<?xml version="1.0" encoding="utf-8"?>
+"""
+            paketToolPackageVersion)
+
+    addText
+        "tools/net10.0/any/DotnetToolSettings.xml"
+        """<?xml version="1.0" encoding="utf-8"?>
 <DotNetCliTool Version="1">
   <Commands>
     <Command Name="paket" EntryPoint="paket.dll" Runner="dotnet" />
   </Commands>
 </DotNetCliTool>
 """
+
     for file in Directory.GetFiles(toolDir, "*", SearchOption.AllDirectories) do
-        let relativePath = file.Substring(toolDir.Length).TrimStart(Path.DirectorySeparatorChar).Replace('\\', '/')
+        let relativePath =
+            file.Substring(toolDir.Length).TrimStart(Path.DirectorySeparatorChar).Replace('\\', '/')
+
         zip.CreateEntryFromFile(file, "tools/net10.0/any/" + relativePath) |> ignore
 
 /// Like prepareSdk, but lets Paket.Restore.targets find paket on its own, the way it does
@@ -175,27 +227,37 @@ let private packTool folder =
 /// hold a package of the same version.
 let prepareSdkForTool scenario =
     let productVersion =
-        Diagnostics.FileVersionInfo.GetVersionInfo(FullName(__SOURCE_DIRECTORY__ + "../../../bin/net10.0/paket.dll")).ProductVersion
+        Diagnostics.FileVersionInfo
+            .GetVersionInfo(FullName(__SOURCE_DIRECTORY__ + "../../../bin/net10.0/paket.dll"))
+            .ProductVersion
 
     let cleanup = prepare scenario
     copyRestoreTargets scenario
     let scenarioPath = scenarioTempPath scenario
     let feed = scenarioPath @@ "tool-feed"
     packTool feed
+
     File.WriteAllText(
         scenarioPath @@ "nuget.config",
-        sprintf """<?xml version="1.0" encoding="utf-8"?>
+        sprintf
+            """<?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
     <clear />
     <add key="paket-build" value="%s" />
   </packageSources>
 </configuration>
-""" feed)
+"""
+            feed
+    )
     // A manifest of its own, so that dotnet doesn't walk up to the one of the Paket repository,
     // neither to run `dotnet paket` nor to install a local tool
     Directory.CreateDirectory(scenarioPath @@ ".config") |> ignore
-    File.WriteAllText(scenarioPath @@ ".config" @@ "dotnet-tools.json", """{ "version": 1, "isRoot": true, "tools": {} }""")
+
+    File.WriteAllText(
+        scenarioPath @@ ".config" @@ "dotnet-tools.json",
+        """{ "version": 1, "isRoot": true, "tools": {} }"""
+    )
 
     let env = [
         "NUGET_PACKAGES", scenarioPath @@ "nuget-packages"
@@ -210,46 +272,65 @@ let prepareSdkForTool scenario =
         // which the feed of the scenario doesn't have
         "EnableWindowsTargeting", "false"
     ]
+
     cleanup, productVersion, env
 
-type OutputMsg =
-  { IsError : bool; Message : string }
-    static member isError ({ IsError = e}:OutputMsg) = e
-    static member getMessage ({ Message = msg }:OutputMsg) = msg
-type OutputData =
-    internal { _Messages : ResizeArray<OutputMsg> }
-    member x.Messages : seq<OutputMsg> = x._Messages :> _
-    member x.Errors = x._Messages |> Seq.filter OutputMsg.isError |> Seq.map OutputMsg.getMessage
-    member x.Outputs = x._Messages |> Seq.filter (not << OutputMsg.isError) |> Seq.map OutputMsg.getMessage
+type OutputMsg = {
+    IsError: bool
+    Message: string
+} with
 
-exception ProcessFailedWithExitCode of exitCode:int * fileName:string * msgs:OutputData
-    with
+    static member isError({ IsError = e }: OutputMsg) = e
+    static member getMessage({ Message = msg }: OutputMsg) = msg
+
+type OutputData = internal {
+    _Messages: ResizeArray<OutputMsg>
+} with
+
+    member x.Messages: seq<OutputMsg> = x._Messages :> _
+
+    member x.Errors =
+        x._Messages |> Seq.filter OutputMsg.isError |> Seq.map OutputMsg.getMessage
+
+    member x.Outputs =
+        x._Messages
+        |> Seq.filter (not << OutputMsg.isError)
+        |> Seq.map OutputMsg.getMessage
+
+exception ProcessFailedWithExitCode of exitCode: int * fileName: string * msgs: OutputData with
     override x.Message =
-        let output = String.Join(Environment.NewLine,x.msgs.Messages |> Seq.map (fun m -> (if m.IsError then "ERR:" else "OUT:") + m.Message ))
+        let output =
+            String.Join(
+                Environment.NewLine,
+                x.msgs.Messages
+                |> Seq.map (fun m -> (if m.IsError then "ERR:" else "OUT:") + m.Message)
+            )
+
         sprintf "The process '%s' exited with code %i, output: \n%s" x.fileName x.exitCode output
 
 let directToolEx env isPaket toolInfo commands workingDir =
     let processFilename, processArgs =
         match fst toolInfo, snd toolInfo with
-        | "", path ->
-            path, commands
-        | host, path ->
-            host, (sprintf "%s %s" path commands)
+        | "", path -> path, commands
+        | host, path -> host, (sprintf "%s %s" path commands)
 
-    #if INTERACTIVE
+#if INTERACTIVE
     let result =
-        execProcess (fun info ->
-          info.FileName <- processFilename
-          info.WorkingDirectory <- workingDir
-          info.Arguments <- processArgs)
-          (System.TimeSpan.FromMinutes 7.)
-          false
-          (printfn "%s")
-          (printfn "%s")
+        execProcess
+            (fun info ->
+                info.FileName <- processFilename
+                info.WorkingDirectory <- workingDir
+                info.Arguments <- processArgs
+            )
+            (System.TimeSpan.FromMinutes 7.)
+            false
+            (printfn "%s")
+            (printfn "%s")
+
     let res = new ResizeArray()
-    res.Add (string result)
+    res.Add(string result)
     res
-    #else
+#else
     Environment.SetEnvironmentVariable("PAKET_DETAILED_ERRORS", "true")
     Environment.SetEnvironmentVariable("PAKET_DETAILED_WARNINGS", "true")
     // execProcess ends with an unbounded WaitForExit(), which returns only once the
@@ -261,6 +342,7 @@ let directToolEx env isPaket toolInfo commands workingDir =
     let perfMessages = ResizeArray()
     let msgs = ResizeArray<OutputMsg>()
     let mutable perfMessagesStarted = false
+
     let addAndPrint isError msg =
         if not isError then
             if isPaket && msg = "Performance:" then
@@ -268,21 +350,25 @@ let directToolEx env isPaket toolInfo commands workingDir =
             elif isPaket && perfMessagesStarted then
                 perfMessages.Add(msg)
 
-        msgs.Add({ IsError = isError; Message = msg})
+        msgs.Add({ IsError = isError; Message = msg })
 
     let result =
         try
-            execProcess (fun info ->
-              info.FileName <- processFilename
-              for key, value in env do
-                info.EnvironmentVariables.[key] <- value
-              info.WorkingDirectory <- workingDir
-              info.CreateNoWindow <- true
-              info.Arguments <- processArgs)
-              (System.TimeSpan.FromMinutes 7.)
-              true
-              (addAndPrint true)
-              (addAndPrint false)
+            execProcess
+                (fun info ->
+                    info.FileName <- processFilename
+
+                    for key, value in env do
+                        info.EnvironmentVariables.[key] <- value
+
+                    info.WorkingDirectory <- workingDir
+                    info.CreateNoWindow <- true
+                    info.Arguments <- processArgs
+                )
+                (System.TimeSpan.FromMinutes 7.)
+                true
+                (addAndPrint true)
+                (addAndPrint false)
         with exn ->
             if exn.Message.Contains "timed out" then
                 printfn "PROCESS TIMED OUT, OUTPUT WAS: "
@@ -291,7 +377,8 @@ let directToolEx env isPaket toolInfo commands workingDir =
 
             for { IsError = isError; Message = msg } in msgs do
                 printfn "%s%s" (if isError then "ERR: " else "") msg
-            reraise()
+
+            reraise ()
 
     // always print stderr
     for msg in msgs do
@@ -301,17 +388,25 @@ let directToolEx env isPaket toolInfo commands workingDir =
     if isPaket then
         // Only throw after the result <> 0 check because the current test might check the argument parsing
         // this is the only case where no performance is printed
-        let isUsageError = result <> 0 && msgs |> Seq.filter OutputMsg.isError |> Seq.map OutputMsg.getMessage |> Seq.exists (fun msg -> msg.Contains "USAGE:")
+        let isUsageError =
+            result <> 0
+            && msgs
+               |> Seq.filter OutputMsg.isError
+               |> Seq.map OutputMsg.getMessage
+               |> Seq.exists (fun msg -> msg.Contains "USAGE:")
+
         if not isUsageError then
             printfn "Performance:"
+
             for msg in perfMessages do
                 printfn "%s" msg
 
     if result <> 0 then
-        raise <| ProcessFailedWithExitCode(result, processFilename,  { _Messages = msgs })
+        raise
+        <| ProcessFailedWithExitCode(result, processFilename, { _Messages = msgs })
 
     msgs
-    #endif
+#endif
 
 let directPaketInPathEx command scenarioPath =
     directToolEx [] true paketToolPath command scenarioPath
@@ -321,14 +416,14 @@ let directPaketInPathExWithEnv command scenarioPath env =
 
 
 let checkResults msgs =
-    msgs
-    |> Seq.filter OutputMsg.isError
-    |> Seq.toList
-    |> shouldEqual []
+    msgs |> Seq.filter OutputMsg.isError |> Seq.toList |> shouldEqual []
 
 let directDotnetEx env checkZeroWarn command workingDir =
     let msgs = directToolEx env false ("", dotnetToolPath) command workingDir
-    if checkZeroWarn then checkResults msgs
+
+    if checkZeroWarn then
+        checkResults msgs
+
     msgs
 
 
@@ -336,28 +431,36 @@ let directDotnet checkZeroWarn command workingDir =
     directDotnetEx [] checkZeroWarn command workingDir
 
 let private fromMessages msgs =
-    String.Join(Environment.NewLine,msgs |> Seq.map OutputMsg.getMessage)
+    String.Join(Environment.NewLine, msgs |> Seq.map OutputMsg.getMessage)
 
-let directPaketInPath command scenarioPath = directPaketInPathEx command scenarioPath |> fromMessages
+let directPaketInPath command scenarioPath =
+    directPaketInPathEx command scenarioPath |> fromMessages
 
 let directPaketEx command scenario =
     directPaketInPathEx command (scenarioTempPath scenario)
 
-let directPaket command scenario = directPaketEx command scenario |> fromMessages
+let directPaket command scenario =
+    directPaketEx command scenario |> fromMessages
 
 let paketEx checkZeroWarn command scenario =
     let cleanup = prepare scenario
     let mutable shouldDispose = cleanup
+
     try
         let msgs = directPaketEx command scenario
-        if checkZeroWarn then checkResults msgs
+
+        if checkZeroWarn then
+            checkResults msgs
+
         shouldDispose <- null
         cleanup, msgs
     finally
-        if not (isNull shouldDispose) then shouldDispose.Dispose()
+        if not (isNull shouldDispose) then
+            shouldDispose.Dispose()
 
 let paket command scenario =
     let mutable shouldDispose = null
+
     try
         let cleanup, msgs = paketEx false command scenario
         shouldDispose <- cleanup
@@ -365,29 +468,34 @@ let paket command scenario =
         shouldDispose <- null
         cleanup, newMsgs
     finally
-        if not (isNull shouldDispose) then shouldDispose.Dispose()
+        if not (isNull shouldDispose) then
+            shouldDispose.Dispose()
 
 let updateEx checkZeroWarn scenario =
     let mutable shouldDispose = null
+
     try
         let cleanup = paketEx checkZeroWarn "update" scenario |> fst
         shouldDispose <- cleanup
-        let lockFile = LockFile.LoadFrom(Path.Combine(scenarioTempPath scenario,"paket.lock"))
+
+        let lockFile =
+            LockFile.LoadFrom(Path.Combine(scenarioTempPath scenario, "paket.lock"))
+
         shouldDispose <- null
         cleanup, lockFile
     finally
-        if not (isNull shouldDispose) then shouldDispose.Dispose()
+        if not (isNull shouldDispose) then
+            shouldDispose.Dispose()
 
-let update scenario =
-    updateEx false scenario
+let update scenario = updateEx false scenario
 
 let installEx checkZeroWarn scenario =
-    #if INTERACTIVE
+#if INTERACTIVE
     paket "install --verbose" scenario |> printfn "%s"
-    #else
-    paketEx checkZeroWarn  "install" scenario |> fst,
-    #endif
-    LockFile.LoadFrom(Path.Combine(scenarioTempPath scenario,"paket.lock"))
+#else
+    paketEx checkZeroWarn "install" scenario |> fst,
+#endif
+    LockFile.LoadFrom(Path.Combine(scenarioTempPath scenario, "paket.lock"))
 
 let install scenario = installEx false scenario
 
@@ -397,11 +505,12 @@ let updateShouldFindPackageConflict packageName scenario =
     try
         use __ = update scenario |> fst
         failwith "No conflict was found."
-    with
-    | exn when exn.Message.Contains("Conflict detected") && exn.Message.Contains(sprintf "requested package %s" packageName) ->
-        #if INTERACTIVE
+    with exn when
+        exn.Message.Contains("Conflict detected")
+        && exn.Message.Contains(sprintf "requested package %s" packageName) ->
+#if INTERACTIVE
         printfn "Ninject conflict test passed"
-        #endif
+#endif
         ()
 
 let clearPackage name =
@@ -416,6 +525,7 @@ let clearPackage name =
             Directory.EnumerateDirectories(cacheDir)
             |> Seq.filter (fun n -> Path.GetFileName n |> String.startsWithIgnoreCase name)
             |> Seq.iter (fun n -> Directory.Delete(n, true))
+
             Directory.EnumerateFiles(cacheDir)
             |> Seq.filter (fun n -> Path.GetFileName n |> String.startsWithIgnoreCase name)
             |> Seq.iter (fun n -> File.Delete(n))
@@ -427,18 +537,19 @@ let isPackageCached name version =
     // %APPDATA%/NuGet/Cache
     let nugetCache = Paket.Constants.NuGetCacheFolder
 
-    [ for cacheDir in [ nugetCache; userPackageFolder ] do
-        if Directory.Exists cacheDir then
-            yield!
-                Directory.EnumerateDirectories(cacheDir)
-                |> Seq.filter (fun n -> Path.GetFileName n |> String.equalsIgnoreCase name)
-                |> Seq.collect (fun n -> Directory.EnumerateDirectories(n))
-                |> Seq.filter (fun n -> Path.GetFileName n |> String.equalsIgnoreCase version)
-                |> Seq.toList ]
+    [
+        for cacheDir in [ nugetCache; userPackageFolder ] do
+            if Directory.Exists cacheDir then
+                yield!
+                    Directory.EnumerateDirectories(cacheDir)
+                    |> Seq.filter (fun n -> Path.GetFileName n |> String.equalsIgnoreCase name)
+                    |> Seq.collect (fun n -> Directory.EnumerateDirectories(n))
+                    |> Seq.filter (fun n -> Path.GetFileName n |> String.equalsIgnoreCase version)
+                    |> Seq.toList
+    ]
 
 let clearPackageAtVersion name version =
-    isPackageCached name version
-    |> List.iter (fun n -> Directory.Delete(n, true))
+    isPackageCached name version |> List.iter (fun n -> Directory.Delete(n, true))
 
 // Checks if a given package is present in cache ONLY with lowercase naming (see issue #2812)
 let isPackageCachedWithOnlyLowercaseNames (name: string) =
@@ -455,7 +566,8 @@ let isPackageCachedWithOnlyLowercaseNames (name: string) =
         |> List.collect (Directory.GetDirectories >> List.ofArray)
         |> List.filter (fun x -> Path.GetFileName x |> String.equalsIgnoreCase name)
 
-    let packageFolderNames = packageFolders |> List.map Path.GetFileName |> List.distinct
+    let packageFolderNames =
+        packageFolders |> List.map Path.GetFileName |> List.distinct
 
     // ensure that names of package directories are lowercase only
     match packageFolderNames with
@@ -465,15 +577,19 @@ let isPackageCachedWithOnlyLowercaseNames (name: string) =
             packageFolders
             |> Seq.collect Directory.GetDirectories
             |> Seq.collect Directory.GetFiles
+
         let packageFileNames = packageFiles |> Seq.map Path.GetFileName
+
         let packageNameSegments =
             packageFileNames
             |> Seq.filter (String.startsWithIgnoreCase <| sprintf "%s." name)
             |> Seq.map (fun x -> x.Substring(0, name.Length))
             |> Seq.distinct
             |> List.ofSeq
+
         packageNameSegments = [ lowercaseName ]
     | _ -> false
 
-[<AttributeUsage(AttributeTargets.Method, AllowMultiple=false)>]
-type FlakyAttribute() = inherit CategoryAttribute()
+[<AttributeUsage(AttributeTargets.Method, AllowMultiple = false)>]
+type FlakyAttribute() =
+    inherit CategoryAttribute()

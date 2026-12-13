@@ -22,6 +22,7 @@ The exact F# compile order is declared in each `.fsproj`. When adding or moving 
 ## Working Conventions
 
 - Follow the style and abstractions in the surrounding F# or C# code.
+- Format the F# code with `dotnet fantomas .` before committing, after a `dotnet tool restore`: the CI runs `dotnet fantomas --check .` and fails on unformatted code.
 - Fix root causes and preserve existing public APIs unless the task explicitly requires an API change.
 - Add or update focused tests for behavior changes and bug fixes when feasible.
 - Do not introduce a dependency unless its value clearly outweighs the compatibility and maintenance cost.

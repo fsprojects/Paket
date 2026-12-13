@@ -5,5 +5,5 @@ open NUnit.Framework
 open FsUnit
 
 [<Test>]
-let ``Argu commands can be checked``() =
+let ``Argu commands can be checked`` () =
     ArgumentParser<Paket.Commands.Command>.CheckStructure()

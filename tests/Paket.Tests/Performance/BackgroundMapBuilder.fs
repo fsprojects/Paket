@@ -8,6 +8,6 @@ open Paket
 open System
 
 [<Test>]
-let ``check that building maps in the background works``() =
+let ``check that building maps in the background works`` () =
     // Test is that no exception is thrown here.
     PublicAPI.PreCalculateMaps().Wait()

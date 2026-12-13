@@ -7,7 +7,8 @@ open Paket.TestHelpers
 open Paket.Domain
 open Paket.Requirements
 
-let expected = """
+let expected =
+    """
 <Choose xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <When Condition="$(TargetFrameworkIdentifier) == '.NETFramework' And ($(TargetFrameworkVersion) == 'v4.0' Or $(TargetFrameworkVersion) == 'v4.0.3')">
     <ItemGroup>
@@ -56,30 +57,63 @@ let expected = """
 </Choose>"""
 
 [<Test>]
-let ``should generate Xml for System.Net.Http 2.2.8``() = 
-    ensureDir()
+let ``should generate Xml for System.Net.Http 2.2.8`` () =
+    ensureDir ()
+
     let model =
-        createInstallModelFromLibs(PackageName "System.Net.Http", SemVer.Parse "2.2.8", InstallModelKind.Package, FrameworkRestriction.NoRestriction,
-            [ @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.dll"
-              @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.Extensions.dll"
-              @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.Primitives.dll"
-              @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.WebRequest.dll"
+        createInstallModelFromLibs (
+            PackageName "System.Net.Http",
+            SemVer.Parse "2.2.8",
+            InstallModelKind.Package,
+            FrameworkRestriction.NoRestriction,
+            [
+                @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.dll"
+                @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.Extensions.dll"
+                @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.Primitives.dll"
+                @"..\Microsoft.Net.Http\lib\net40\System.Net.Http.WebRequest.dll"
 
-              @"..\Microsoft.Net.Http\lib\net45\System.Net.Http.Extensions.dll"
-              @"..\Microsoft.Net.Http\lib\net45\System.Net.Http.Primitives.dll"] |> Paket.InstallModel.ProcessingSpecs.fromLegacyList @"..\Microsoft.Net.Http\",
-               [],
-               [],
-               { References = NuspecReferences.All
-                 Version = "2.2.8"
-                 OfficialName = "Microsoft.Net.Http"
-                 Dependencies = lazy []
-                 LicenseUrl = ""
-                 IsDevelopmentDependency = false
-                 FrameworkAssemblyReferences =
-                 [{ AssemblyName = "System.Net.Http"; FrameworkRestrictions = makeOrList [FrameworkRestriction.AtLeast(DotNetFramework(FrameworkVersion.V4_5))] }
-                  { AssemblyName = "System.Net.Http.WebRequest"; FrameworkRestrictions = makeOrList [FrameworkRestriction.Exactly(DotNetFramework(FrameworkVersion.V4_5))] }]})
+                @"..\Microsoft.Net.Http\lib\net45\System.Net.Http.Extensions.dll"
+                @"..\Microsoft.Net.Http\lib\net45\System.Net.Http.Primitives.dll"
+            ]
+            |> Paket.InstallModel.ProcessingSpecs.fromLegacyList @"..\Microsoft.Net.Http\",
+            [],
+            [],
+            {
+                References = NuspecReferences.All
+                Version = "2.2.8"
+                OfficialName = "Microsoft.Net.Http"
+                Dependencies = lazy []
+                LicenseUrl = ""
+                IsDevelopmentDependency = false
+                FrameworkAssemblyReferences = [
+                    {
+                        AssemblyName = "System.Net.Http"
+                        FrameworkRestrictions =
+                            makeOrList [ FrameworkRestriction.AtLeast(DotNetFramework(FrameworkVersion.V4_5)) ]
+                    }
+                    {
+                        AssemblyName = "System.Net.Http.WebRequest"
+                        FrameworkRestrictions =
+                            makeOrList [ FrameworkRestriction.Exactly(DotNetFramework(FrameworkVersion.V4_5)) ]
+                    }
+                ]
+            }
+        )
 
-    let ctx = ProjectFile.TryLoad("./ProjectFile/TestData/Empty.fsprojtest").Value.GenerateXml(model, System.Collections.Generic.HashSet<_>(),Map.empty,None,Some true,None,true,KnownTargetProfiles.AllProfiles,None)
+    let ctx =
+        ProjectFile
+            .TryLoad("./ProjectFile/TestData/Empty.fsprojtest")
+            .Value.GenerateXml(
+                model,
+                System.Collections.Generic.HashSet<_>(),
+                Map.empty,
+                None,
+                Some true,
+                None,
+                true,
+                KnownTargetProfiles.AllProfiles,
+                None
+            )
+
     let currentXML = ctx.ChooseNodes.Head.OuterXml |> normalizeXml
-    currentXML
-    |> shouldEqual (normalizeXml expected)
+    currentXML |> shouldEqual (normalizeXml expected)

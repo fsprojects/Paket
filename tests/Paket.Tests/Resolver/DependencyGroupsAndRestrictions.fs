@@ -8,13 +8,25 @@ open Paket.Domain
 open Paket.PackageResolver
 open Paket.Requirements
 
-let resolve graph updateMode (cfg : DependenciesFile) =
-    let groups = [Constants.MainDependencyGroup, None ] |> Map.ofSeq
-    cfg.Resolve(true,noSha1,VersionsFromGraphAsSeq graph, (fun _ _ -> []),PackageDetailsFromGraph graph,(fun _ _ _ -> None),groups,updateMode).[Constants.MainDependencyGroup].ResolvedPackages.GetModelOrFail()
+let resolve graph updateMode (cfg: DependenciesFile) =
+    let groups = [ Constants.MainDependencyGroup, None ] |> Map.ofSeq
 
-let graph1 = 
-  GraphOfNuspecs [
-    """<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+    cfg
+        .Resolve(
+            true,
+            noSha1,
+            VersionsFromGraphAsSeq graph,
+            (fun _ _ -> []),
+            PackageDetailsFromGraph graph,
+            (fun _ _ _ -> None),
+            groups,
+            updateMode
+        )
+        .[Constants.MainDependencyGroup].ResolvedPackages.GetModelOrFail()
+
+let graph1 =
+    GraphOfNuspecs [
+        """<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>Chessie</id>
@@ -31,7 +43,7 @@ let graph1 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
   <metadata>
     <id>FSharp.Core</id>
@@ -39,7 +51,7 @@ let graph1 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0" encoding="utf-8"?>
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>FSharp.Core</id>
@@ -51,24 +63,26 @@ let graph1 =
     </dependencies>
   </metadata>
 </package>"""
-  ]
+    ]
 
 
 [<Test>]
-let ``should prefer all framework dependency to netstandard1.6``() = 
-    let config = """
+let ``should prefer all framework dependency to netstandard1.6`` () =
+    let config =
+        """
 source http://www.nuget.org/api/v2
 framework net46
 
 nuget Chessie"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph1 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph1 UpdateMode.UpdateAll
+
     getVersion resolved.[PackageName "FSharp.Core"] |> shouldEqual "4.0.0.1"
-     
-let graph3 = 
-  GraphOfNuspecs [
-    """<?xml version="1.0" encoding="utf-8"?>
+
+let graph3 =
+    GraphOfNuspecs [
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>Exceptionless</id>
@@ -82,50 +96,56 @@ let graph3 =
   </metadata>
 </package>
     """
-  ]
+    ]
 
 
 [<Test>]
-let ``should ignore netstandard deps when framework restrictions are enabled (prefer net45 for net45)``() = 
-    let config = """
+let ``should ignore netstandard deps when framework restrictions are enabled (prefer net45 for net45)`` () =
+    let config =
+        """
 source http://www.nuget.org/api/v2
 framework net45
 
 nuget Exceptionless"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph3 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph3 UpdateMode.UpdateAll
+
     getVersion resolved.[PackageName "Exceptionless"] |> shouldEqual "4.0.1902"
-    
+
 [<Test>]
-let ``should ignore netstandard deps when framework restrictions are enabled (prefer net45 for net46)``() = 
-    let config = """
+let ``should ignore netstandard deps when framework restrictions are enabled (prefer net45 for net46)`` () =
+    let config =
+        """
 source http://www.nuget.org/api/v2
 framework net46
 
 nuget Exceptionless"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph3 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph3 UpdateMode.UpdateAll
+
     getVersion resolved.[PackageName "Exceptionless"] |> shouldEqual "4.0.1902"
-    
-    
+
+
 [<Test>]
-let ``should ignore netstandard deps when framework restrictions are enabled (prefer net45 for net463)``() = 
-    let config = """
+let ``should ignore netstandard deps when framework restrictions are enabled (prefer net45 for net463)`` () =
+    let config =
+        """
 source http://www.nuget.org/api/v2
 framework net463
 
 nuget Exceptionless"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph3 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph3 UpdateMode.UpdateAll
+
     getVersion resolved.[PackageName "Exceptionless"] |> shouldEqual "4.0.1902"
 
-   
-let graph4 = 
-  GraphOfNuspecs [
-    """<?xml version="1.0" encoding="utf-8"?>
+
+let graph4 =
+    GraphOfNuspecs [
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>Marten</id>
@@ -138,7 +158,7 @@ let graph4 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
   <metadata>
     <id>Npgsql</id>
@@ -146,26 +166,28 @@ let graph4 =
   </metadata>
 </package>
     """
-  ]
-  
-    
+    ]
+
+
 [<Test>]
-let ``should use netstandard when no other choice exists``() = 
-    let config = """
+let ``should use netstandard when no other choice exists`` () =
+    let config =
+        """
 source http://www.nuget.org/api/v2
 framework net46
 
 nuget Marten"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph4 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph4 UpdateMode.UpdateAll
+
     getVersion resolved.[PackageName "Marten"] |> shouldEqual "0.9.12.563"
     getVersion resolved.[PackageName "Npgsql"] |> shouldEqual "3.1.4"
 
-    
-let graph5 = 
-  GraphOfNuspecs [
-    """<?xml version="1.0" encoding="utf-8"?>
+
+let graph5 =
+    GraphOfNuspecs [
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>Marten</id>
@@ -178,7 +200,7 @@ let graph5 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
   <metadata>
     <id>Npgsql</id>
@@ -186,7 +208,7 @@ let graph5 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0" encoding="utf-8"?>
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>Exceptionless</id>
@@ -200,25 +222,27 @@ let graph5 =
   </metadata>
 </package>
     """
-  ]
-    
+    ]
+
 [<Test>]
-let ``should use package even when not needed by one``() = 
-    let config = """
+let ``should use package even when not needed by one`` () =
+    let config =
+        """
 source http://www.nuget.org/api/v2
 framework net46
 
 nuget Exceptionless
 nuget Marten"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph5 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph5 UpdateMode.UpdateAll
+
     getVersion resolved.[PackageName "Marten"] |> shouldEqual "0.9.12.563"
     getVersion resolved.[PackageName "Npgsql"] |> shouldEqual "3.1.4"
 
 let graph6 =
-  GraphOfNuspecs [
-    """<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+    GraphOfNuspecs [
+        """<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>Chessie</id>
@@ -238,7 +262,7 @@ let graph6 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
   <metadata>
     <id>FSharp.Core</id>
@@ -246,7 +270,7 @@ let graph6 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0" encoding="utf-8"?>
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>FSharp.Core</id>
@@ -258,7 +282,7 @@ let graph6 =
     </dependencies>
   </metadata>
 </package>"""
-    """<?xml version="1.0" encoding="utf-8"?>
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>MyNetStandardDummy</id>
@@ -272,17 +296,20 @@ let graph6 =
     </dependencies>
   </metadata>
 </package>
-    """ ]
-    
+    """
+    ]
+
 [<Test>]
-let ``should properly delegate restriction when no global restriction is given``() = 
-    let config = """
+let ``should properly delegate restriction when no global restriction is given`` () =
+    let config =
+        """
 source http://www.nuget.org/api/v2
 
 nuget Chessie"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph6 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph6 UpdateMode.UpdateAll
+
     let chessie = resolved.[PackageName "Chessie"]
     let fsharpCore = resolved.[PackageName "FSharp.Core"]
     let netStandard = resolved.[PackageName "MyNetStandardDummy"]
@@ -292,22 +319,24 @@ nuget Chessie"""
     getVersion fsharpCore |> shouldEqual "4.0.1.7-alpha"
     getVersion netStandard |> shouldEqual "1.6.0"
     // Don't install netstandard to net45
-    Requirements.isTargetMatchingRestrictions 
-      (Requirements.getExplicitRestriction netStandard.Settings.FrameworkRestrictions,
-       (TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetFramework FrameworkVersion.V4_5)))
-      |> shouldEqual false
+    Requirements.isTargetMatchingRestrictions (
+        Requirements.getExplicitRestriction netStandard.Settings.FrameworkRestrictions,
+        (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetFramework FrameworkVersion.V4_5))
+    )
+    |> shouldEqual false
     // Don't install netstandard to net463
-    Requirements.isTargetMatchingRestrictions 
-      (Requirements.getExplicitRestriction netStandard.Settings.FrameworkRestrictions,
-       (TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetFramework FrameworkVersion.V4_6_3)))
-      |> shouldEqual false
+    Requirements.isTargetMatchingRestrictions (
+        Requirements.getExplicitRestriction netStandard.Settings.FrameworkRestrictions,
+        (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetFramework FrameworkVersion.V4_6_3))
+    )
+    |> shouldEqual false
     // This also tests that "UnknownPackage" is not pulled unexpectedly (because this dependency is never relevant)
 
 
-    
+
 let graph7 =
-  GraphOfNuspecs [
-    """<?xml version="1.0"?>
+    GraphOfNuspecs [
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <id>Nancy.Serialization.JsonNet</id>
@@ -330,7 +359,7 @@ let graph7 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0" encoding="utf-8"?>
+        """<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
   <metadata>
     <id>Newtonsoft.Json</id>
@@ -370,7 +399,7 @@ let graph7 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <id>Nancy</id>
@@ -388,62 +417,70 @@ let graph7 =
     <tags>Nancy</tags>
   </metadata>
 </package>
-    """ ]
-    
+    """
+    ]
+
 [<Test>]
-let ``i001213 should not delegate restriction of transitive when globally no restriction is given``() = 
-    let config = """
+let ``i001213 should not delegate restriction of transitive when globally no restriction is given`` () =
+    let config =
+        """
 framework: >= net40
 
 source https://nuget.org/api/v2
 
 nuget Newtonsoft.Json redirects: on
 nuget Nancy.Serialization.JsonNet ~> 1.2 framework: >= net451"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph7 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph7 UpdateMode.UpdateAll
+
     let newtonsoft = resolved.[PackageName "Newtonsoft.Json"]
     let nancy = resolved.[PackageName "Nancy.Serialization.JsonNet"]
     getVersion newtonsoft |> shouldEqual "10.0.2"
     getVersion nancy |> shouldEqual "1.4.1"
 
-    (FrameworkRestriction.AtLeast (FrameworkIdentifier.DotNetFramework FrameworkVersion.V4)).IsSubsetOf
-        (Requirements.getExplicitRestriction newtonsoft.Settings.FrameworkRestrictions)
-        |> shouldEqual true
-        
+    (FrameworkRestriction.AtLeast(FrameworkIdentifier.DotNetFramework FrameworkVersion.V4))
+        .IsSubsetOf(Requirements.getExplicitRestriction newtonsoft.Settings.FrameworkRestrictions)
+    |> shouldEqual true
+
     // install netstandard to net40
-    Requirements.isTargetMatchingRestrictions 
-      (Requirements.getExplicitRestriction newtonsoft.Settings.FrameworkRestrictions,
-       (TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetFramework FrameworkVersion.V4)))
-      |> shouldEqual true
+    Requirements.isTargetMatchingRestrictions (
+        Requirements.getExplicitRestriction newtonsoft.Settings.FrameworkRestrictions,
+        (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetFramework FrameworkVersion.V4))
+    )
+    |> shouldEqual true
+
 [<Test>]
-let ``i001213 should delegate restriction of transitive when package is not given``() = 
-    let config = """
+let ``i001213 should delegate restriction of transitive when package is not given`` () =
+    let config =
+        """
 framework: >= net40
 
 source https://nuget.org/api/v2
 
 nuget Nancy.Serialization.JsonNet ~> 1.2 framework: >= net451"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph7 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph7 UpdateMode.UpdateAll
+
     let newtonsoft = resolved.[PackageName "Newtonsoft.Json"]
     let nancy = resolved.[PackageName "Nancy.Serialization.JsonNet"]
     getVersion newtonsoft |> shouldEqual "10.0.2"
     getVersion nancy |> shouldEqual "1.4.1"
-        
+
     // don't install newtonsoft to net40, because restriction should be propagated.
-    Requirements.isTargetMatchingRestrictions 
-      (Requirements.getExplicitRestriction newtonsoft.Settings.FrameworkRestrictions,
-       (TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetFramework FrameworkVersion.V4)))
-      |> shouldEqual false
+    Requirements.isTargetMatchingRestrictions (
+        Requirements.getExplicitRestriction newtonsoft.Settings.FrameworkRestrictions,
+        (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetFramework FrameworkVersion.V4))
+    )
+    |> shouldEqual false
 
 
 
-    
+
 let graph8 =
-  GraphOfNuspecs [
-    """<?xml version="1.0"?>
+    GraphOfNuspecs [
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <id>MathNet.Numerics.FSharp</id>
@@ -468,7 +505,7 @@ let graph8 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
   <metadata>
     <id>MathNet.Numerics</id>
@@ -496,7 +533,7 @@ let graph8 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <version>1.0.2856.0</version>
@@ -520,33 +557,36 @@ let graph8 =
   </metadata>
 </package>
     """
-  ]
+    ]
 
 [<Test>]
-let ``i000140 should properly resolve framework dependent dependencies``() = 
-    let config = """
+let ``i000140 should properly resolve framework dependent dependencies`` () =
+    let config =
+        """
 source https://nuget.org/api/v2
 
 nuget MathNet.Numerics.FSharp ~> 3.2.1"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph8 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph8 UpdateMode.UpdateAll
+
     let tpl = resolved.[PackageName "TaskParallelLibrary"]
     let numeric = resolved.[PackageName "MathNet.Numerics"]
     getVersion numeric |> shouldEqual "3.2.3"
     getVersion tpl |> shouldEqual "1.0.2856.0"
-        
+
     // don't install tpl to net40, because restriction should be propagated.
-    Requirements.isTargetMatchingRestrictions 
-      (Requirements.getExplicitRestriction tpl.Settings.FrameworkRestrictions,
-       (TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetFramework FrameworkVersion.V4)))
-      |> shouldEqual false
+    Requirements.isTargetMatchingRestrictions (
+        Requirements.getExplicitRestriction tpl.Settings.FrameworkRestrictions,
+        (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetFramework FrameworkVersion.V4))
+    )
+    |> shouldEqual false
 
 
-      
+
 let graph9 =
-  GraphOfNuspecs [
-    """<?xml version="1.0"?>
+    GraphOfNuspecs [
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <id>A</id>
@@ -559,7 +599,7 @@ let graph9 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <id>B</id>
@@ -572,7 +612,7 @@ let graph9 =
   </metadata>
 </package>
     """
-    """<?xml version="1.0"?>
+        """<?xml version="1.0"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <id>C</id>
@@ -580,30 +620,34 @@ let graph9 =
   </metadata>
 </package>
     """
-  ]
+    ]
 
 [<Test>]
-let ``resolver should return then correct framework restrictions for transitive dependencies``() = 
-    let config = """
+let ``resolver should return then correct framework restrictions for transitive dependencies`` () =
+    let config =
+        """
 source https://nuget.org/api/v2
 
 nuget A
 nuget B"""
+
     let resolved =
-        DependenciesFile.FromSource(config)
-        |> resolve graph9 UpdateMode.UpdateAll
+        DependenciesFile.FromSource(config) |> resolve graph9 UpdateMode.UpdateAll
+
     let c = resolved.[PackageName "C"]
 
     getVersion c |> shouldEqual "1.0.0"
-        
+
     // Install C in net45
-    Requirements.isTargetMatchingRestrictions 
-      (Requirements.getExplicitRestriction c.Settings.FrameworkRestrictions,
-       (TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetFramework FrameworkVersion.V4_5)))
-      |> shouldEqual true
+    Requirements.isTargetMatchingRestrictions (
+        Requirements.getExplicitRestriction c.Settings.FrameworkRestrictions,
+        (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetFramework FrameworkVersion.V4_5))
+    )
+    |> shouldEqual true
 
     // Install C in netstandard2.0
-    Requirements.isTargetMatchingRestrictions 
-      (Requirements.getExplicitRestriction c.Settings.FrameworkRestrictions,
-       (TargetProfile.SinglePlatform (FrameworkIdentifier.DotNetStandard DotNetStandardVersion.V2_0)))
-      |> shouldEqual true
+    Requirements.isTargetMatchingRestrictions (
+        Requirements.getExplicitRestriction c.Settings.FrameworkRestrictions,
+        (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetStandard DotNetStandardVersion.V2_0))
+    )
+    |> shouldEqual true

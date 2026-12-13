@@ -17,24 +17,35 @@ type DependencyChangeType =
     /// Package from lock file was not found in dependencies file
     | PackageNotFoundInDependenciesFile
 
-let findNuGetChangesInDependenciesFile(dependenciesFile:DependenciesFile,lockFile:LockFile,strict) =
-    let allTransitives groupName = lockFile.GetTransitiveDependencies groupName
-    let getChanges groupName transitives (newRequirement:PackageRequirement) (originalPackage:PackageInfo) =
-        let settingsChanged() =
+let findNuGetChangesInDependenciesFile (dependenciesFile: DependenciesFile, lockFile: LockFile, strict) =
+    let allTransitives groupName =
+        lockFile.GetTransitiveDependencies groupName
+
+    let getChanges groupName transitives (newRequirement: PackageRequirement) (originalPackage: PackageInfo) =
+        let settingsChanged () =
             if newRequirement.Settings <> originalPackage.Settings then
-                if newRequirement.Settings = { originalPackage.Settings with FrameworkRestrictions = AutoDetectFramework } then
+                if
+                    newRequirement.Settings = {
+                                                  originalPackage.Settings with
+                                                      FrameworkRestrictions = AutoDetectFramework
+                                              }
+                then
                     []
                 else
                     let isTransitive = transitives |> Seq.contains originalPackage.Name
+
                     if isTransitive then
                         []
+                    else if
+                        newRequirement.Settings.FrameworkRestrictions
+                        <> originalPackage.Settings.FrameworkRestrictions
+                    then
+                        [ RestrictionsChanged ]
                     else
-                        if newRequirement.Settings.FrameworkRestrictions <> originalPackage.Settings.FrameworkRestrictions then
-                            [RestrictionsChanged]
-                        else
-                            [SettingsChanged]
+                        [ SettingsChanged ]
 
-            else []
+            else
+                []
 
         let requirementOk =
             let isInRange =
@@ -42,31 +53,42 @@ let findNuGetChangesInDependenciesFile(dependenciesFile:DependenciesFile,lockFil
                     newRequirement.VersionRequirement.IsInRange originalPackage.Version
                 else
                     newRequirement.IncludingPrereleases().VersionRequirement.IsInRange originalPackage.Version
-            if not isInRange then
-                [VersionNotValid]
-            else []
 
-        requirementOk @ settingsChanged()
+            if not isInRange then [ VersionNotValid ] else []
+
+        requirementOk @ settingsChanged ()
 
     let added groupName transitives =
         match dependenciesFile.Groups |> Map.tryFind groupName with
         | None -> Set.empty
         | Some depsGroup ->
             let lockFileGroup = lockFile.Groups |> Map.tryFind groupName
+
             depsGroup.Packages
             |> Seq.map (fun d ->
                 let name = d.Name
+
                 name,
                 match lockFileGroup with
-                | None -> [GroupNotFoundInLockFile]
+                | None -> [ GroupNotFoundInLockFile ]
                 | Some group ->
                     match group.TryFind name with
                     | Some lockFilePackage ->
-                        let dependenciesFilePackage = { d with Settings = d.Settings + depsGroup.Options.Settings }
-                        getChanges groupName transitives
-                            { dependenciesFilePackage with Settings = dependenciesFilePackage.Settings + depsGroup.Options.Settings }
+                        let dependenciesFilePackage = {
+                            d with
+                                Settings = d.Settings + depsGroup.Options.Settings
+                        }
+
+                        getChanges
+                            groupName
+                            transitives
+                            {
+                                dependenciesFilePackage with
+                                    Settings = dependenciesFilePackage.Settings + depsGroup.Options.Settings
+                            }
                             lockFilePackage
-                    | _ -> [PackageNotFoundInLockFile])
+                    | _ -> [ PackageNotFoundInLockFile ]
+            )
             |> Seq.filter (fun (_, changes) -> changes.Length > 0)
             |> Seq.map (fun (p, changes) -> groupName, p, changes)
             |> Set.ofSeq
@@ -77,21 +99,30 @@ let findNuGetChangesInDependenciesFile(dependenciesFile:DependenciesFile,lockFil
             | None -> Map.empty
             | Some group ->
                 group.Packages
-                |> Seq.map (fun d -> d.Name,{ d with Settings = d.Settings + group.Options.Settings })
+                |> Seq.map (fun d ->
+                    d.Name,
+                    {
+                        d with
+                            Settings = d.Settings + group.Options.Settings
+                    }
+                )
                 |> Map.ofSeq
 
-        [for t in lockFile.GetTopLevelDependencies(groupName) do
-            let name = t.Key
-            match directMap.TryFind name with
-            | Some pr ->
-                let t = t.Value
-                yield groupName, name, getChanges groupName transitives pr t // Modified
-            | _ -> yield groupName, name, [PackageNotFoundInDependenciesFile] // Removed
+        [
+            for t in lockFile.GetTopLevelDependencies(groupName) do
+                let name = t.Key
+
+                match directMap.TryFind name with
+                | Some pr ->
+                    let t = t.Value
+                    yield groupName, name, getChanges groupName transitives pr t // Modified
+                | _ -> yield groupName, name, [ PackageNotFoundInDependenciesFile ] // Removed
         ]
-        |> List.filter (fun (_,_, changes) -> changes.Length > 0)
-        |> List.map (fun (g,p, changes) ->
-            lockFile.GetAllNormalizedDependenciesOf(g,p,lockFile.FileName)
-            |> Seq.map (fun (a,b) -> a,b,changes))
+        |> List.filter (fun (_, _, changes) -> changes.Length > 0)
+        |> List.map (fun (g, p, changes) ->
+            lockFile.GetAllNormalizedDependenciesOf(g, p, lockFile.FileName)
+            |> Seq.map (fun (a, b) -> a, b, changes)
+        )
         |> Seq.concat
         |> Set.ofSeq
 
@@ -105,70 +136,79 @@ let findNuGetChangesInDependenciesFile(dependenciesFile:DependenciesFile,lockFil
         let transitives = allTransitives groupName
         let added = added groupName transitives
         let modified = modified groupName transitives
-        Set.union added modified)
+        Set.union added modified
+    )
     |> Set.ofSeq
 
-[<CustomEquality;CustomComparison>]
-type RemoteFileChange =
-    { Owner : string
-      Project : string
-      Name : string
-      Origin : ModuleResolver.Origin
-      Commit : string option
-      AuthKey : string option }
+[<CustomEquality; CustomComparison>]
+type RemoteFileChange = {
+    Owner: string
+    Project: string
+    Name: string
+    Origin: ModuleResolver.Origin
+    Commit: string option
+    AuthKey: string option
+} with
 
     override this.Equals(that) =
         match that with
         | :? RemoteFileChange as that ->
-            this.FieldsWithoutCommit = that.FieldsWithoutCommit &&
-             ((this.Commit = that.Commit) || this.Commit = None || that.Commit = None)
+            this.FieldsWithoutCommit = that.FieldsWithoutCommit
+            && ((this.Commit = that.Commit) || this.Commit = None || that.Commit = None)
         | _ -> false
 
-    override this.ToString() = sprintf "%O/%s/%s" this.Origin this.Project this.Name
+    override this.ToString() =
+        sprintf "%O/%s/%s" this.Origin this.Project this.Name
 
-    member private this.FieldsWithoutCommit = this.Owner,this.Name,this.AuthKey,this.Project,this.Origin
-    member private this.FieldsWithCommit = this.FieldsWithoutCommit,this.Commit
+    member private this.FieldsWithoutCommit =
+        this.Owner, this.Name, this.AuthKey, this.Project, this.Origin
+
+    member private this.FieldsWithCommit = this.FieldsWithoutCommit, this.Commit
     override this.GetHashCode() = hash this.FieldsWithCommit
 
-    static member Compare(x:RemoteFileChange,y:RemoteFileChange) =
-        if x = y then 0 else
-        compare x.FieldsWithCommit y.FieldsWithCommit
+    static member Compare(x: RemoteFileChange, y: RemoteFileChange) =
+        if x = y then
+            0
+        else
+            compare x.FieldsWithCommit y.FieldsWithCommit
 
     interface System.IComparable with
-       member this.CompareTo that =
-          match that with
-          | :? RemoteFileChange as that -> RemoteFileChange.Compare(this,that)
-          | _ -> invalidArg "that" "cannot compare value of different types"
+        member this.CompareTo that =
+            match that with
+            | :? RemoteFileChange as that -> RemoteFileChange.Compare(this, that)
+            | _ -> invalidArg "that" "cannot compare value of different types"
 
-    static member CreateUnresolvedVersion (unresolved:ModuleResolver.UnresolvedSource) : RemoteFileChange =
-        { Owner = unresolved.Owner
-          Project = unresolved.Project
-          Name = unresolved.Name.TrimStart('/')
-          Origin = unresolved.Origin
-          Commit =
+    static member CreateUnresolvedVersion(unresolved: ModuleResolver.UnresolvedSource) : RemoteFileChange = {
+        Owner = unresolved.Owner
+        Project = unresolved.Project
+        Name = unresolved.Name.TrimStart('/')
+        Origin = unresolved.Origin
+        Commit =
             match unresolved.Version with
             | ModuleResolver.VersionRestriction.NoVersionRestriction -> None
             | ModuleResolver.VersionRestriction.Concrete x -> Some x
             | ModuleResolver.VersionRestriction.VersionRequirement vr -> Some(vr.ToString())
 
-          AuthKey = unresolved.AuthKey }
+        AuthKey = unresolved.AuthKey
+    }
 
-    static member CreateResolvedVersion (resolved:ModuleResolver.ResolvedSourceFile) : RemoteFileChange =
-        { Owner = resolved.Owner
-          Project = resolved.Project
-          Name = resolved.Name
-          Origin = resolved.Origin
-          Commit = Some resolved.Commit
-          AuthKey = resolved.AuthKey }
+    static member CreateResolvedVersion(resolved: ModuleResolver.ResolvedSourceFile) : RemoteFileChange = {
+        Owner = resolved.Owner
+        Project = resolved.Project
+        Name = resolved.Name
+        Origin = resolved.Origin
+        Commit = Some resolved.Commit
+        AuthKey = resolved.AuthKey
+    }
 
 
-let findRemoteFileChangesInDependenciesFile(dependenciesFile:DependenciesFile,lockFile:LockFile) =
+let findRemoteFileChangesInDependenciesFile (dependenciesFile: DependenciesFile, lockFile: LockFile) =
     let groupNames =
         dependenciesFile.Groups
         |> Seq.map (fun kv -> kv.Key)
         |> Seq.append (lockFile.Groups |> Seq.map (fun kv -> kv.Key))
 
-    let computeDifference (lockFileGroup:LockFileGroup) (dependenciesFileGroup:DependenciesGroup) =
+    let computeDifference (lockFileGroup: LockFileGroup) (dependenciesFileGroup: DependenciesGroup) =
         let dependenciesFileRemoteFiles =
             dependenciesFileGroup.RemoteFiles
             |> List.map RemoteFileChange.CreateUnresolvedVersion
@@ -178,9 +218,14 @@ let findRemoteFileChangesInDependenciesFile(dependenciesFile:DependenciesFile,lo
             lockFileGroup.RemoteFiles
             |> List.map (fun files ->
                 let r = RemoteFileChange.CreateResolvedVersion files
-                match dependenciesFileRemoteFiles |> Seq.tryFind (fun d -> d.Name = r.Name && d.Origin = r.Origin) with
+
+                match
+                    dependenciesFileRemoteFiles
+                    |> Seq.tryFind (fun d -> d.Name = r.Name && d.Origin = r.Origin)
+                with
                 | Some d -> { r with Commit = d.Commit }
-                | _ -> { r with Commit = None })
+                | _ -> { r with Commit = None }
+            )
             |> Set.ofList
 
         let missingRemotes = Set.difference dependenciesFileRemoteFiles lockFileRemoteFiles
@@ -188,47 +233,49 @@ let findRemoteFileChangesInDependenciesFile(dependenciesFile:DependenciesFile,lo
 
     groupNames
     |> Seq.collect (fun groupName ->
-            match dependenciesFile.Groups |> Map.tryFind groupName with
-            | Some dependenciesFileGroup ->
-                match lockFile.Groups |> Map.tryFind groupName with
-                | Some lockFileGroup -> computeDifference lockFileGroup dependenciesFileGroup
-                | None ->
-                    // all added
-                    dependenciesFileGroup.RemoteFiles
-                    |> List.map RemoteFileChange.CreateUnresolvedVersion
-                    |> Set.ofList
+        match dependenciesFile.Groups |> Map.tryFind groupName with
+        | Some dependenciesFileGroup ->
+            match lockFile.Groups |> Map.tryFind groupName with
+            | Some lockFileGroup -> computeDifference lockFileGroup dependenciesFileGroup
             | None ->
-                // all removed
-                lockFile.GetGroup(groupName).RemoteFiles
-                |> List.map RemoteFileChange.CreateResolvedVersion
+                // all added
+                dependenciesFileGroup.RemoteFiles
+                |> List.map RemoteFileChange.CreateUnresolvedVersion
                 |> Set.ofList
-            |> Set.map (fun x -> groupName,x))
+        | None ->
+            // all removed
+            lockFile.GetGroup(groupName).RemoteFiles
+            |> List.map RemoteFileChange.CreateResolvedVersion
+            |> Set.ofList
+        |> Set.map (fun x -> groupName, x)
+    )
     |> Set.ofSeq
 
-let GetPreferredNuGetVersions (dependenciesFile:DependenciesFile,lockFile:LockFile) =
+let GetPreferredNuGetVersions (dependenciesFile: DependenciesFile, lockFile: LockFile) =
     lockFile.GetGroupedResolution()
     |> Seq.map (fun kv ->
         let lockFileSource = kv.Value.Source
+
         match dependenciesFile.Groups |> Map.tryFind (fst kv.Key) with
         | None -> kv.Key, (kv.Value.Version, lockFileSource)
         | Some group ->
             match group.Sources |> List.tryFind (fun s -> s.Url = lockFileSource.Url) with
             | Some s -> kv.Key, (kv.Value.Version, s)
-            | None -> kv.Key, (kv.Value.Version, kv.Value.Source))
+            | None -> kv.Key, (kv.Value.Version, kv.Value.Source)
+    )
     |> Map.ofSeq
 
-let GetChanges(dependenciesFile,lockFile,strict) =
-    let nuGetChanges = findNuGetChangesInDependenciesFile(dependenciesFile,lockFile,strict)
-    let nuGetChangesPerGroup =
-        nuGetChanges
-        |> Seq.groupBy (fun (f,_,__) -> f)
-        |> Map.ofSeq
+let GetChanges (dependenciesFile, lockFile, strict) =
+    let nuGetChanges =
+        findNuGetChangesInDependenciesFile (dependenciesFile, lockFile, strict)
 
-    let remoteFileChanges = findRemoteFileChangesInDependenciesFile(dependenciesFile,lockFile)
-    let remoteFileChangesPerGroup =
-        remoteFileChanges
-        |> Seq.groupBy fst
-        |> Map.ofSeq
+    let nuGetChangesPerGroup =
+        nuGetChanges |> Seq.groupBy (fun (f, _, __) -> f) |> Map.ofSeq
+
+    let remoteFileChanges =
+        findRemoteFileChangesInDependenciesFile (dependenciesFile, lockFile)
+
+    let remoteFileChangesPerGroup = remoteFileChanges |> Seq.groupBy fst |> Map.ofSeq
 
     let hasNuGetChanges groupName =
         match nuGetChangesPerGroup |> Map.tryFind groupName with
@@ -249,18 +296,24 @@ let GetChanges(dependenciesFile,lockFile,strict) =
             | Some lockFileGroup ->
                 let lockFileGroupOptions =
                     if dependenciesFileGroup.Options.Settings.FrameworkRestrictions = AutoDetectFramework then
-                        { lockFileGroup.Options with Settings = { lockFileGroup.Options.Settings with FrameworkRestrictions = AutoDetectFramework } }
+                        {
+                            lockFileGroup.Options with
+                                Settings = {
+                                    lockFileGroup.Options.Settings with
+                                        FrameworkRestrictions = AutoDetectFramework
+                                }
+                        }
                     else
                         lockFileGroup.Options
+
                 dependenciesFileGroup.Options <> lockFileGroupOptions
 
     let hasChanges groupName _ =
-        hasChangedSettings groupName || hasNuGetChanges groupName || hasRemoteFileChanges groupName
+        hasChangedSettings groupName
+        || hasNuGetChanges groupName
+        || hasRemoteFileChanges groupName
 
     let hasAnyChanges =
-        dependenciesFile.Groups
-        |> Map.filter hasChanges
-        |> Map.isEmpty
-        |> not
+        dependenciesFile.Groups |> Map.filter hasChanges |> Map.isEmpty |> not
 
-    hasAnyChanges,nuGetChanges,remoteFileChanges,hasChanges
+    hasAnyChanges, nuGetChanges, remoteFileChanges, hasChanges

@@ -5,13 +5,13 @@ open System
 open Argu
 
 type AddArgs =
-    | [<ExactlyOnce;MainCommand>] NuGet of package_ID:string
-    | [<Unique;AltCommandLine("-V")>] Version of version_constraint:string
-    | [<Unique;AltCommandLine("-p")>] Project of path:string
-    | [<Unique;AltCommandLine("-g")>] Group of name:string
+    | [<ExactlyOnce; MainCommand>] NuGet of package_ID: string
+    | [<Unique; AltCommandLine("-V")>] Version of version_constraint: string
+    | [<Unique; AltCommandLine("-p")>] Project of path: string
+    | [<Unique; AltCommandLine("-g")>] Group of name: string
     | [<Unique>] Create_New_Binding_Files
-    | [<Unique;AltCommandLine("-f")>] Force
-    | [<Unique;AltCommandLine("-i")>] Interactive
+    | [<Unique; AltCommandLine("-f")>] Force
+    | [<Unique; AltCommandLine("-i")>] Interactive
     | [<Unique>] Redirects
     | [<Unique>] Clean_Redirects
     | [<Unique>] No_Install
@@ -20,8 +20,8 @@ type AddArgs =
     | [<Unique>] Keep_Minor
     | [<Unique>] Keep_Patch
     | [<Unique>] Touch_Affected_Refs
-    | [<Unique;AltCommandLine("-t")>] Type of packageType:AddArgsDependencyType
-with
+    | [<Unique; AltCommandLine("-t")>] Type of packageType: AddArgsDependencyType
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -39,18 +39,20 @@ with
             | Keep_Major -> "only allow updates that preserve the major version"
             | Keep_Minor -> "only allow updates that preserve the minor version"
             | Keep_Patch -> "only allow updates that preserve the patch version"
-            | Touch_Affected_Refs -> "touch project files referencing affected dependencies to help incremental build tools detecting the change"
+            | Touch_Affected_Refs ->
+                "touch project files referencing affected dependencies to help incremental build tools detecting the change"
             | Type _ -> "the type of dependency: nuget|clitool (default: nuget)"
+
 and [<RequireQualifiedAccess>] AddArgsDependencyType =
     | Nuget
     | Clitool
 
 type AddGithubArgs =
-    | [<ExactlyOnce;MainCommand>] Repository of repository_name:string
-    | [<Unique;AltCommandLine("-V")>] Version of version_constraint:string
-    | [<Unique;AltCommandLine("-g")>] Group of group_name:string
-    | [<Unique>] File of file_name:string
-with
+    | [<ExactlyOnce; MainCommand>] Repository of repository_name: string
+    | [<Unique; AltCommandLine("-V")>] Version of version_constraint: string
+    | [<Unique; AltCommandLine("-g")>] Group of group_name: string
+    | [<Unique>] File of file_name: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -58,41 +60,43 @@ with
             | Version _ -> "dependency version constraint"
             | Group _ -> "add the dependency to a group (default: Main group)"
             | File _ -> "only add specified file"
+
 and GithubArgs =
     | [<CliPrefix(CliPrefix.None)>] Add of ParseResults<AddGithubArgs>
-with
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Add _ -> "add github repository"
 
 type AddGitArgs =
-    | [<ExactlyOnce;MainCommand>] Repository of repository_name:string
-    | [<Unique;AltCommandLine("-V")>] Version of version_constraint:string
-    | [<Unique;AltCommandLine("-g")>] Group of group_name:string
-with
+    | [<ExactlyOnce; MainCommand>] Repository of repository_name: string
+    | [<Unique; AltCommandLine("-V")>] Version of version_constraint: string
+    | [<Unique; AltCommandLine("-g")>] Group of group_name: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Repository _ -> "repository path or url"
             | Version _ -> "dependency version, can be branch, commit-hash or tag"
             | Group _ -> "add the dependency to a group (default: Main group)"
+
 and GitArgs =
     | [<CliPrefix(CliPrefix.None)>] Add of ParseResults<AddGitArgs>
-with
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Add _ -> "add git repository"
 
 type ConfigArgs =
-    | [<Unique;CustomCommandLine("add-credentials")>] AddCredentials of key_or_URL:string
-    | [<Unique;CustomCommandLine("add-token")>] AddToken of key_or_URL:string * token:string
-    | [<Unique>] Username of username:string
-    | [<Unique>] Password of password:string
-    | [<Unique>] AuthType of authType:string
-    | [<Unique;AltCommandLine>] Verify
-with
+    | [<Unique; CustomCommandLine("add-credentials")>] AddCredentials of key_or_URL: string
+    | [<Unique; CustomCommandLine("add-token")>] AddToken of key_or_URL: string * token: string
+    | [<Unique>] Username of username: string
+    | [<Unique>] Password of password: string
+    | [<Unique>] AuthType of authType: string
+    | [<Unique; AltCommandLine>] Verify
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -104,23 +108,24 @@ with
             | Verify -> "specify in case you want to verify the credentials"
 
 type ConvertFromNugetArgs =
-    | [<Unique;AltCommandLine("-f")>] Force
+    | [<Unique; AltCommandLine("-f")>] Force
     | [<Unique>] No_Install
     | [<Unique>] No_Auto_Restore
-    | [<Unique>] Migrate_Credentials of mode:string
-with
+    | [<Unique>] Migrate_Credentials of mode: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Force -> "force the conversion even if paket.dependencies or paket.references files are present"
             | No_Install -> "do not modify projects"
             | No_Auto_Restore -> "do not enable automatic package restore"
-            | Migrate_Credentials _ -> "specify mode for NuGet source credential migration: encrypt|plaintext|selective (default: encrypt)"
+            | Migrate_Credentials _ ->
+                "specify mode for NuGet source credential migration: encrypt|plaintext|selective (default: encrypt)"
 
 type FindRefsArgs =
-    | [<ExactlyOnce;MainCommand>] NuGets of package_ID:string list
-    | [<Unique;AltCommandLine("-g")>] Group of name:string
-with
+    | [<ExactlyOnce; MainCommand>] NuGets of package_ID: string list
+    | [<Unique; AltCommandLine("-g")>] Group of name: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -128,38 +133,42 @@ with
             | Group _ -> "specify dependency group (default: Main group)"
 
 type InitArgs =
-    | [<Hidden;NoCommandLine>] NoArgs
-with
+    | [<Hidden; NoCommandLine>] NoArgs
+
     interface IArgParserTemplate with
         member __.Usage = ""
 
-type AutoRestoreFlags = On | Off
+type AutoRestoreFlags =
+    | On
+    | Off
 
 type AutoRestoreArgs =
-    | [<MainCommand;ExactlyOnce>] Flags of AutoRestoreFlags
-with
+    | [<MainCommand; ExactlyOnce>] Flags of AutoRestoreFlags
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Flags _ -> "enable or disable automatic package restore"
 
-type LanguageFlags = Csx | Fsx
+type LanguageFlags =
+    | Csx
+    | Fsx
 
 type InstallArgs =
-    | [<Unique;AltCommandLine("-f")>] Force
+    | [<Unique; AltCommandLine("-f")>] Force
     | [<Unique>] Redirects
     | [<Unique>] Create_New_Binding_Files
     | [<Unique>] Clean_Redirects
     | [<Unique>] Keep_Major
     | [<Unique>] Keep_Minor
     | [<Unique>] Keep_Patch
-    | [<Unique;CustomCommandLine("--only-referenced")>] Install_Only_Referenced
+    | [<Unique; CustomCommandLine("--only-referenced")>] Install_Only_Referenced
     | [<Unique>] Touch_Affected_Refs
-    | [<Hidden;Unique;CustomCommandLine("project-root")>] Project_Root of path:string
+    | [<Hidden; Unique; CustomCommandLine("project-root")>] Project_Root of path: string
     | [<Unique>] Generate_Load_Scripts
-    | Load_Script_Framework of framework:string
+    | Load_Script_Framework of framework: string
     | Load_Script_Type of LanguageFlags
-with
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -167,22 +176,26 @@ with
             | Redirects -> "create binding redirects"
             | Create_New_Binding_Files -> "create binding redirect files if needed"
             | Clean_Redirects -> "remove binding redirects that were not created by Paket"
-            | Install_Only_Referenced -> "only install dependencies listed in paket.references files, instead of all packages in paket.dependencies"
+            | Install_Only_Referenced ->
+                "only install dependencies listed in paket.references files, instead of all packages in paket.dependencies"
             | Keep_Major -> "only allow updates that preserve the major version"
             | Keep_Minor -> "only allow updates that preserve the minor version"
             | Keep_Patch -> "only allow updates that preserve the patch version"
-            | Touch_Affected_Refs -> "touch project files referencing affected dependencies to help incremental build tools detecting the change"
+            | Touch_Affected_Refs ->
+                "touch project files referencing affected dependencies to help incremental build tools detecting the change"
             | Project_Root _ -> "alternative project root (only used for tooling)"
-            | Generate_Load_Scripts -> "generate F# and C# include scripts that reference installed packages in a interactive environment like F# Interactive or ScriptCS"
-            | Load_Script_Framework _ -> "framework identifier to generate scripts for, such as net45 or netstandard1.6; may be repeated"
+            | Generate_Load_Scripts ->
+                "generate F# and C# include scripts that reference installed packages in a interactive environment like F# Interactive or ScriptCS"
+            | Load_Script_Framework _ ->
+                "framework identifier to generate scripts for, such as net45 or netstandard1.6; may be repeated"
             | Load_Script_Type _ -> "language to generate scripts for; may be repeated; may be repeated"
 
 type OutdatedArgs =
-    | [<Unique;AltCommandLine("-f")>] Force
+    | [<Unique; AltCommandLine("-f")>] Force
     | [<Unique>] Ignore_Constraints
-    | [<Unique;AltCommandLine("-g")>] Group of name:string
-    | [<Unique;AltCommandLine("--pre")>] Include_Prereleases
-with
+    | [<Unique; AltCommandLine("-g")>] Group of name: string
+    | [<Unique; AltCommandLine("--pre")>] Include_Prereleases
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -192,13 +205,13 @@ with
             | Include_Prereleases -> "consider prerelease versions as updates"
 
 type RemoveArgs =
-    | [<ExactlyOnce;MainCommand>] NuGet of package_ID:string
-    | [<Unique;AltCommandLine("-p")>] Project of path:string
-    | [<Unique;AltCommandLine("-g")>] Group of name:string
-    | [<Unique;AltCommandLine("-f")>] Force
-    | [<Unique;AltCommandLine("-i")>] Interactive
+    | [<ExactlyOnce; MainCommand>] NuGet of package_ID: string
+    | [<Unique; AltCommandLine("-p")>] Project of path: string
+    | [<Unique; AltCommandLine("-g")>] Group of name: string
+    | [<Unique; AltCommandLine("-f")>] Force
+    | [<Unique; AltCommandLine("-i")>] Interactive
     | [<Unique>] No_Install
-with
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -210,53 +223,55 @@ with
             | No_Install -> "do not modify projects"
 
 type ClearCacheArgs =
-    | [<Unique;CustomCommandLine("--clear-local")>] ClearLocal
-with
+    | [<Unique; CustomCommandLine("--clear-local")>] ClearLocal
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | ClearLocal -> "also clear local packages and paket-files directory"
 
 type RestoreArgs =
-    | [<Unique;AltCommandLine("-f")>] Force
-    | [<Unique;CustomCommandLine("--only-referenced")>] Install_Only_Referenced
+    | [<Unique; AltCommandLine("-f")>] Force
+    | [<Unique; CustomCommandLine("--only-referenced")>] Install_Only_Referenced
     | [<Unique>] Touch_Affected_Refs
     | [<Unique>] Ignore_Checks
     | [<Unique>] Fail_On_Checks
-    | [<Unique;AltCommandLine("-g")>] Group of name:string
-    | [<Unique;AltCommandLine("-p")>] Project of path:string
-    | References_File of path:string
-    | [<Unique>] Target_Framework of framework:string
-    | [<Unique>] Output_Path of path:string
-with
+    | [<Unique; AltCommandLine("-g")>] Group of name: string
+    | [<Unique; AltCommandLine("-p")>] Project of path: string
+    | References_File of path: string
+    | [<Unique>] Target_Framework of framework: string
+    | [<Unique>] Output_Path of path: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Force -> "force download and reinstallation of all dependencies"
             | Group _ -> "restore dependencies of a single group"
             | Install_Only_Referenced -> "only restore packages that are referenced by paket.references files"
-            | Touch_Affected_Refs -> "touch project files referencing affected dependencies to help incremental build tools detecting the change"
+            | Touch_Affected_Refs ->
+                "touch project files referencing affected dependencies to help incremental build tools detecting the change"
             | Ignore_Checks -> "do not check if paket.dependencies and paket.lock are in sync"
             | Fail_On_Checks -> "abort if any checks fail"
             | Project _ -> "restore dependencies of a single project"
             | References_File _ -> "restore packages from a paket.references file; may be repeated"
             | Target_Framework _ -> "restore only for the specified target framework"
-            | Output_Path _ -> "Output path directory of MSBuild. When used in combination with the new dotnet cli based sdk, paket will write supporting files (nuget.config, paket.resolved) there"
+            | Output_Path _ ->
+                "Output path directory of MSBuild. When used in combination with the new dotnet cli based sdk, paket will write supporting files (nuget.config, paket.resolved) there"
 
 type SimplifyArgs =
-    | [<Unique;AltCommandLine("-i")>] Interactive
-with
+    | [<Unique; AltCommandLine("-i")>] Interactive
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Interactive -> "confirm deletion of every transitive dependency"
 
 type UpdateArgs =
-    | [<Unique;MainCommand>] NuGet of package_id:string
-    | [<Unique;AltCommandLine("-V")>] Version of version_constraint:string
-    | [<Unique;AltCommandLine("-g")>] Group of name:string
+    | [<Unique; MainCommand>] NuGet of package_id: string
+    | [<Unique; AltCommandLine("-V")>] Version of version_constraint: string
+    | [<Unique; AltCommandLine("-g")>] Group of name: string
     | [<Unique>] Create_New_Binding_Files
-    | [<Unique;AltCommandLine("-f")>] Force
+    | [<Unique; AltCommandLine("-f")>] Force
     | [<Unique>] Redirects
     | [<Unique>] Clean_Redirects
     | [<Unique>] No_Install
@@ -265,7 +280,7 @@ type UpdateArgs =
     | [<Unique>] Keep_Patch
     | [<Unique>] Filter
     | [<Unique>] Touch_Affected_Refs
-with
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -280,14 +295,15 @@ with
             | Keep_Major -> "only allow updates that preserve the major version"
             | Keep_Minor -> "only allow updates that preserve the minor version"
             | Keep_Patch -> "only allow updates that preserve the patch version"
-            | Touch_Affected_Refs -> "touch project files referencing affected dependencies to help incremental build tools detecting the change"
+            | Touch_Affected_Refs ->
+                "touch project files referencing affected dependencies to help incremental build tools detecting the change"
             | Filter -> "treat the NuGet package ID as a regex to filter packages"
 
 type FindPackagesArgs =
-    | [<Unique;MainCommand>] Search of package_ID:string
-    | [<Unique>] Source of source_URL:string
-    | [<Unique;CustomCommandLine("--max")>] Max_Results of int
-with
+    | [<Unique; MainCommand>] Search of package_ID: string
+    | [<Unique>] Source of source_URL: string
+    | [<Unique; CustomCommandLine("--max")>] Max_Results of int
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -296,10 +312,10 @@ with
             | Max_Results _ -> "limit maximum number of results"
 
 type FixNuspecsArgs =
-    | [<ExactlyOnce;CustomCommandLine("files")>] Files of nuspecPaths:string list
-    | [<ExactlyOnce;CustomCommandLine("project-file")>] ProjectFile of projectPath:string
-    | [<Unique>] Conditions of conditions:string list
-with
+    | [<ExactlyOnce; CustomCommandLine("files")>] Files of nuspecPaths: string list
+    | [<ExactlyOnce; CustomCommandLine("project-file")>] ProjectFile of projectPath: string
+    | [<Unique>] Conditions of conditions: string list
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -308,9 +324,10 @@ with
             | Conditions _ -> "group conditions to filter by"
 
 type GenerateNuspecArgs =
-    | [<ExactlyOnce;CustomCommandLine "project">] Project of project:string
-    | [<ExactlyOnce;CustomCommandLine "dependencies">] DependenciesFile of dependenciesPath:string
-    | [<Unique;CustomCommandLine "output">] Output of output:string
+    | [<ExactlyOnce; CustomCommandLine "project">] Project of project: string
+    | [<ExactlyOnce; CustomCommandLine "dependencies">] DependenciesFile of dependenciesPath: string
+    | [<Unique; CustomCommandLine "output">] Output of output: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -319,9 +336,9 @@ type GenerateNuspecArgs =
             | Output _ -> "output directory of the .nuspec file"
 
 type ShowInstalledPackagesArgs =
-    | [<Unique;AltCommandLine("-a")>] All
-    | [<Unique;AltCommandLine("-p")>] Project of path:string
-with
+    | [<Unique; AltCommandLine("-a")>] All
+    | [<Unique; AltCommandLine("-p")>] Project of path: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -329,22 +346,22 @@ with
             | Project _ -> "specify project to show dependencies for"
 
 type ShowGroupsArgs =
-    | [<Hidden;NoCommandLine>] NoArgs
-with
+    | [<Hidden; NoCommandLine>] NoArgs
+
     interface IArgParserTemplate with
         member __.Usage = ""
 
 type ShowConditionsArgs =
-    | [<Hidden;NoCommandLine>] NoArgs
-with
+    | [<Hidden; NoCommandLine>] NoArgs
+
     interface IArgParserTemplate with
         member __.Usage = ""
 
 type FindPackageVersionsArgs =
-    | [<ExactlyOnce;MainCommand>] NuGet of package_ID:string
-    | [<Unique>] Source of source_URL:string
-    | [<Unique;CustomCommandLine("--max")>] Max_Results of int
-with
+    | [<ExactlyOnce; MainCommand>] NuGet of package_ID: string
+    | [<Unique>] Source of source_URL: string
+    | [<Unique; CustomCommandLine("--max")>] Max_Results of int
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -354,7 +371,7 @@ with
 
 type InfoArgs =
     | [<Unique>] Paket_Dependencies_Dir
-with
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -368,23 +385,23 @@ type InterprojectReferencesConstraintArgs =
     | Keep_Patch
 
 type PackArgs =
-    | [<ExactlyOnce;MainCommand>] Output of path:string
-    | [<Unique>] Build_Config of configuration:string
-    | [<Unique>] Build_Platform of platform:string
-    | [<Unique>] Version of version:string
-    | [<Unique;CustomCommandLine("--template")>] Template_File of path:string
-    | [<CustomCommandLine("--exclude")>] Exclude_Template of package_ID:string
-    |  Specific_Version of package_ID:string * version:string
-    | [<Unique>] Release_Notes of text:string
+    | [<ExactlyOnce; MainCommand>] Output of path: string
+    | [<Unique>] Build_Config of configuration: string
+    | [<Unique>] Build_Platform of platform: string
+    | [<Unique>] Version of version: string
+    | [<Unique; CustomCommandLine("--template")>] Template_File of path: string
+    | [<CustomCommandLine("--exclude")>] Exclude_Template of package_ID: string
+    | Specific_Version of package_ID: string * version: string
+    | [<Unique>] Release_Notes of text: string
     | [<Unique>] Lock_Dependencies
-    | [<Unique;CustomCommandLine("--minimum-from-lock-file")>] Lock_Dependencies_To_Minimum
+    | [<Unique; CustomCommandLine("--minimum-from-lock-file")>] Lock_Dependencies_To_Minimum
     | [<Unique>] Pin_Project_References
     | [<Unique>] Interproject_References of InterprojectReferencesConstraintArgs
     | [<Unique>] Symbols
     | [<Unique>] Include_Referenced_Projects
-    | [<Unique>] Project_Url of URL:string
-    | [<Unique>] Release_Notes_File of path:string
-with
+    | [<Unique>] Project_Url of URL: string
+    | [<Unique>] Release_Notes_File of path: string
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -397,8 +414,10 @@ with
             | Specific_Version _ -> "version number to use for package ID; may be repeated"
             | Release_Notes _ -> "release notes"
             | Lock_Dependencies -> "use version constraints from paket.lock instead of paket.dependencies"
-            | Lock_Dependencies_To_Minimum -> "use version constraints from paket.lock instead of paket.dependencies and add them as a minimum version; --lock-dependencies overrides this option"
-            | Pin_Project_References -> "pin dependencies generated from project references to exact versions (=) instead of using minimum versions (>=); with --lock-dependencies project references will be pinned even if this option is not specified"
+            | Lock_Dependencies_To_Minimum ->
+                "use version constraints from paket.lock instead of paket.dependencies and add them as a minimum version; --lock-dependencies overrides this option"
+            | Pin_Project_References ->
+                "pin dependencies generated from project references to exact versions (=) instead of using minimum versions (>=); with --lock-dependencies project references will be pinned even if this option is not specified"
             | Interproject_References _ -> "set constraints for referenced project versions"
             | Symbols -> "create symbol and source packages in addition to library and content packages"
             | Include_Referenced_Projects -> "include symbols and source from referenced projects"
@@ -406,12 +425,12 @@ with
             | Release_Notes_File _ -> "path to release notes file"
 
 type PushArgs =
-    | [<ExactlyOnce;MainCommand>] Package of path:string
-    | [<Unique>] Url of url:string
-    | [<Unique>] Api_Key of key:string
-    | [<Unique>] Endpoint of path:string
-    | [<Unique;CustomCommandLine("--ignoreConflicts")>] Ignore_Conflicts
-with
+    | [<ExactlyOnce; MainCommand>] Package of path: string
+    | [<Unique>] Url of url: string
+    | [<Unique>] Api_Key of key: string
+    | [<Unique>] Endpoint of path: string
+    | [<Unique; CustomCommandLine("--ignoreConflicts")>] Ignore_Conflicts
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -422,75 +441,76 @@ with
             | Ignore_Conflicts -> "Ignore any HTTP409 (Conflict) errors and treat as success"
 
 type GenerateLoadScriptsArgs =
-    | [<AltCommandLine("-g")>] Group of name:string
-    | [<AltCommandLine("-f")>] Framework of framework:string
+    | [<AltCommandLine("-g")>] Group of name: string
+    | [<AltCommandLine("-f")>] Framework of framework: string
     | [<AltCommandLine("-t")>] Type of LanguageFlags
-with
-  interface IArgParserTemplate with
-      member this.Usage =
-        match this with
-        | Group _ -> "groups to generate scripts for (default: all groups); may be repeated"
-        | Framework _ -> "framework identifier to generate scripts for, such as net45 or netstandard1.6; may be repeated"
-        | Type _ -> "language to generate scripts for; may be repeated"
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            match this with
+            | Group _ -> "groups to generate scripts for (default: all groups); may be repeated"
+            | Framework _ ->
+                "framework identifier to generate scripts for, such as net45 or netstandard1.6; may be repeated"
+            | Type _ -> "language to generate scripts for; may be repeated"
 
 type WhyArgs =
-    | [<ExactlyOnce;MainCommand>] NuGet of package_ID:string
-    | [<Unique;AltCommandLine("-g")>] Group of name:string
+    | [<ExactlyOnce; MainCommand>] NuGet of package_ID: string
+    | [<Unique; AltCommandLine("-g")>] Group of name: string
     | [<Unique>] Details
-with
-  interface IArgParserTemplate with
-      member this.Usage =
-        match this with
-        | NuGet _ -> "NuGet package ID"
-        | Group _ -> "specify dependency group (default: Main group)"
-        | Details -> "display detailed information with all paths, versions and framework restrictions"
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            match this with
+            | NuGet _ -> "NuGet package ID"
+            | Group _ -> "specify dependency group (default: Main group)"
+            | Details -> "display detailed information with all paths, versions and framework restrictions"
 
 type RestrictionArgs =
-    | [<ExactlyOnce;MainCommand>] Restriction of restrictionRaw:string
-with
-  interface IArgParserTemplate with
-      member this.Usage =
-        match this with
-        | Restriction _ -> "The restriction to resolve"
+    | [<ExactlyOnce; MainCommand>] Restriction of restrictionRaw: string
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            match this with
+            | Restriction _ -> "The restriction to resolve"
 
 type Command =
     // global options
-    |                                                   Version
-    | [<AltCommandLine("-s");Inherit>]                  Silent
-    | [<AltCommandLine("-v");Inherit>]                  Verbose
-    | [<Inherit>]                                       Log_File of path:string
+    | Version
+    | [<AltCommandLine("-s"); Inherit>] Silent
+    | [<AltCommandLine("-v"); Inherit>] Verbose
+    | [<Inherit>] Log_File of path: string
     // Passed by the bootstrappers that run Paket, including the .NET tool they install with --as-tool
-    | [<Hidden;Inherit>]                                From_Bootstrapper
+    | [<Hidden; Inherit>] From_Bootstrapper
     // subcommands
-    | [<CustomCommandLine("add")>]                      Add of ParseResults<AddArgs>
-    | [<CustomCommandLine("github")>]                   Github of ParseResults<GithubArgs>
-    | [<CustomCommandLine("git")>]                      Git of ParseResults<GitArgs>
-    | [<CustomCommandLine("clear-cache")>]              ClearCache of ParseResults<ClearCacheArgs>
-    | [<CustomCommandLine("config")>]                   Config of ParseResults<ConfigArgs>
-    | [<CustomCommandLine("convert-from-nuget")>]       ConvertFromNuget of ParseResults<ConvertFromNugetArgs>
-    | [<CustomCommandLine("find-refs")>]                FindRefs of ParseResults<FindRefsArgs>
-    | [<CustomCommandLine("init")>]                     Init of ParseResults<InitArgs>
-    | [<CustomCommandLine("auto-restore")>]             AutoRestore of ParseResults<AutoRestoreArgs>
-    | [<CustomCommandLine("install")>]                  Install of ParseResults<InstallArgs>
-    | [<CustomCommandLine("outdated")>]                 Outdated of ParseResults<OutdatedArgs>
-    | [<CustomCommandLine("remove")>]                   Remove of ParseResults<RemoveArgs>
-    | [<CustomCommandLine("restore")>]                  Restore of ParseResults<RestoreArgs>
-    | [<CustomCommandLine("simplify")>]                 Simplify of ParseResults<SimplifyArgs>
-    | [<CustomCommandLine("update")>]                   Update of ParseResults<UpdateArgs>
-    | [<CustomCommandLine("find-packages")>]            FindPackages of ParseResults<FindPackagesArgs>
-    | [<CustomCommandLine("find-package-versions")>]    FindPackageVersions of ParseResults<FindPackageVersionsArgs>
-    | [<CustomCommandLine("fix-nuspecs")>]              FixNuspecs of ParseResults<FixNuspecsArgs>
-    | [<CustomCommandLine("generate-nuspec")>]          GenerateNuspec of ParseResults<GenerateNuspecArgs>
-    | [<CustomCommandLine("show-installed-packages")>]  ShowInstalledPackages of ParseResults<ShowInstalledPackagesArgs>
-    | [<CustomCommandLine("show-groups")>]              ShowGroups of ParseResults<ShowGroupsArgs>
-    | [<CustomCommandLine("show-conditions")>]          ShowConditions of ParseResults<ShowConditionsArgs>
-    | [<CustomCommandLine("pack")>]                     Pack of ParseResults<PackArgs>
-    | [<CustomCommandLine("push")>]                     Push of ParseResults<PushArgs>
-    | [<CustomCommandLine("generate-load-scripts")>]    GenerateLoadScripts of ParseResults<GenerateLoadScriptsArgs>
-    | [<CustomCommandLine("why")>]                      Why of ParseResults<WhyArgs>
-    | [<CustomCommandLine("restriction")>]              Restriction of ParseResults<RestrictionArgs>
-    | [<CustomCommandLine("info")>]                     Info of ParseResults<InfoArgs>
-with
+    | [<CustomCommandLine("add")>] Add of ParseResults<AddArgs>
+    | [<CustomCommandLine("github")>] Github of ParseResults<GithubArgs>
+    | [<CustomCommandLine("git")>] Git of ParseResults<GitArgs>
+    | [<CustomCommandLine("clear-cache")>] ClearCache of ParseResults<ClearCacheArgs>
+    | [<CustomCommandLine("config")>] Config of ParseResults<ConfigArgs>
+    | [<CustomCommandLine("convert-from-nuget")>] ConvertFromNuget of ParseResults<ConvertFromNugetArgs>
+    | [<CustomCommandLine("find-refs")>] FindRefs of ParseResults<FindRefsArgs>
+    | [<CustomCommandLine("init")>] Init of ParseResults<InitArgs>
+    | [<CustomCommandLine("auto-restore")>] AutoRestore of ParseResults<AutoRestoreArgs>
+    | [<CustomCommandLine("install")>] Install of ParseResults<InstallArgs>
+    | [<CustomCommandLine("outdated")>] Outdated of ParseResults<OutdatedArgs>
+    | [<CustomCommandLine("remove")>] Remove of ParseResults<RemoveArgs>
+    | [<CustomCommandLine("restore")>] Restore of ParseResults<RestoreArgs>
+    | [<CustomCommandLine("simplify")>] Simplify of ParseResults<SimplifyArgs>
+    | [<CustomCommandLine("update")>] Update of ParseResults<UpdateArgs>
+    | [<CustomCommandLine("find-packages")>] FindPackages of ParseResults<FindPackagesArgs>
+    | [<CustomCommandLine("find-package-versions")>] FindPackageVersions of ParseResults<FindPackageVersionsArgs>
+    | [<CustomCommandLine("fix-nuspecs")>] FixNuspecs of ParseResults<FixNuspecsArgs>
+    | [<CustomCommandLine("generate-nuspec")>] GenerateNuspec of ParseResults<GenerateNuspecArgs>
+    | [<CustomCommandLine("show-installed-packages")>] ShowInstalledPackages of ParseResults<ShowInstalledPackagesArgs>
+    | [<CustomCommandLine("show-groups")>] ShowGroups of ParseResults<ShowGroupsArgs>
+    | [<CustomCommandLine("show-conditions")>] ShowConditions of ParseResults<ShowConditionsArgs>
+    | [<CustomCommandLine("pack")>] Pack of ParseResults<PackArgs>
+    | [<CustomCommandLine("push")>] Push of ParseResults<PushArgs>
+    | [<CustomCommandLine("generate-load-scripts")>] GenerateLoadScripts of ParseResults<GenerateLoadScriptsArgs>
+    | [<CustomCommandLine("why")>] Why of ParseResults<WhyArgs>
+    | [<CustomCommandLine("restriction")>] Restriction of ParseResults<RestrictionArgs>
+    | [<CustomCommandLine("info")>] Info of ParseResults<InfoArgs>
+
     interface IArgParserTemplate with
         member this.Usage =
             match this with
@@ -518,7 +538,8 @@ with
             | ShowConditions _ -> "show conditions defined on groups"
             | Pack _ -> "create NuGet packages from paket.template files"
             | Push _ -> "push a NuGet package"
-            | GenerateLoadScripts _ -> "generate F# and C# include scripts that reference installed packages in a interactive environment like F# Interactive or ScriptCS"
+            | GenerateLoadScripts _ ->
+                "generate F# and C# include scripts that reference installed packages in a interactive environment like F# Interactive or ScriptCS"
             | Why _ -> "determine why a dependency is required"
             | Restriction _ -> "resolve a framework restriction and show details"
             | Info _ -> "show information about the current project"
@@ -528,26 +549,34 @@ with
             | Version -> "show Paket version"
             | From_Bootstrapper -> "call coming from the '--run' feature of the bootstrapper"
 
-let commandParser = ArgumentParser.Create<Command>(programName = "paket", errorHandler = new ProcessExiter(), checkStructure = false)
+let commandParser =
+    ArgumentParser.Create<Command>(programName = "paket", errorHandler = new ProcessExiter(), checkStructure = false)
 
-let markdown (subParser : ArgumentParser) (width : int) (additionalText : string) =
-    let ensureLineBreak (text : string) = if String.IsNullOrEmpty(text) then text else text + Environment.NewLine + Environment.NewLine
-    let cleanUp (text : string) = text.Trim('\r', '\n') |> ensureLineBreak
+let markdown (subParser: ArgumentParser) (width: int) (additionalText: string) =
+    let ensureLineBreak (text: string) =
+        if String.IsNullOrEmpty(text) then
+            text
+        else
+            text + Environment.NewLine + Environment.NewLine
+
+    let cleanUp (text: string) =
+        text.Trim('\r', '\n') |> ensureLineBreak
 
     let parentMetadata = subParser.ParentInfo |> Option.get
 
-    let syntax =
-        subParser.PrintCommandLineSyntax(usageStringCharacterWidth = width)
+    let syntax = subParser.PrintCommandLineSyntax(usageStringCharacterWidth = width)
 
-    let options = subParser.PrintUsage(hideSyntax=true, usageStringCharacterWidth = width)
+    let options =
+        subParser.PrintUsage(hideSyntax = true, usageStringCharacterWidth = width)
 
     let makeSentence t =
-        let upcase (s:string) =
-            s.Substring(0,1).ToUpper() + s.Substring(1)
+        let upcase (s: string) =
+            s.Substring(0, 1).ToUpper() + s.Substring(1)
 
         sprintf "%s." (upcase t)
 
-    System.Text.StringBuilder()
+    System.Text
+        .StringBuilder()
         .Append("# paket ")
         .AppendLine(parentMetadata.Name.Value)
         .AppendLine()

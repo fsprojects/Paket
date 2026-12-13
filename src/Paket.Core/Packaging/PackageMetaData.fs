@@ -13,7 +13,9 @@ open InstallProcess
 
 let (|CompleteTemplate|IncompleteTemplate|) templateFile =
     match templateFile with
-    | { Contents = (CompleteInfo(core, optional)) } -> CompleteTemplate(core, optional)
+    | {
+          Contents = (CompleteInfo(core, optional))
+      } -> CompleteTemplate(core, optional)
     | _ -> IncompleteTemplate
 
 /// The assembly attributes read by the active pattern below
@@ -26,24 +28,32 @@ let private packageAttributes =
         "AssemblyInformationalVersionAttribute"
     ]
 
-let (|Title|Description|Version|InformationalVersion|Company|Ignore|) (attributeName:string,attributeValue:string) =
+let (|Title|Description|Version|InformationalVersion|Company|Ignore|) (attributeName: string, attributeValue: string) =
     try
         match attributeName with
         | "AssemblyCompanyAttribute" -> Company attributeValue
         | "AssemblyDescriptionAttribute" -> Description attributeValue
         | "AssemblyTitleAttribute" -> Title attributeValue
         | "AssemblyVersionAttribute" -> Version(attributeValue |> SemVer.Parse)
-        | "AssemblyInformationalVersionAttribute" -> InformationalVersion(attributeValue|> SemVer.Parse)
+        | "AssemblyInformationalVersionAttribute" -> InformationalVersion(attributeValue |> SemVer.Parse)
         | _ -> Ignore
-    with
-    | _ -> Ignore
+    with _ ->
+        Ignore
 
-let getId (assembly : Assembly) (md : ProjectCoreInfo) = { md with Id = Some(assembly.GetName().Name) }
+let getId (assembly: Assembly) (md: ProjectCoreInfo) = {
+    md with
+        Id = Some(assembly.GetName().Name)
+}
 
 let getVersion versionFromAssembly attributes =
     let informational =
         attributes
-        |> Seq.tryPick (function InformationalVersion v -> Some v | _ -> None)
+        |> Seq.tryPick (
+            function
+            | InformationalVersion v -> Some v
+            | _ -> None
+        )
+
     match informational with
     | Some v -> informational
     | None ->
@@ -51,53 +61,77 @@ let getVersion versionFromAssembly attributes =
             match versionFromAssembly with
             | None -> None
             | Some v -> Some(SemVer.Parse(v.ToString()))
+
         match fromAssembly with
         | Some v -> fromAssembly
         | None ->
             attributes
-            |> Seq.tryPick (function Version v -> Some v | _ -> None)
+            |> Seq.tryPick (
+                function
+                | Version v -> Some v
+                | _ -> None
+            )
 
 let getAuthors attributes =
     attributes
-    |> Seq.tryPick (function Company a when notNullOrEmpty a -> Some a | _ -> None)
-    |> Option.map (fun a ->
-            a.Split(',')
-            |> Array.map (fun s -> s.Trim())
-            |> List.ofArray)
+    |> Seq.tryPick (
+        function
+        | Company a when notNullOrEmpty a -> Some a
+        | _ -> None
+    )
+    |> Option.map (fun a -> a.Split(',') |> Array.map (fun s -> s.Trim()) |> List.ofArray)
 
 let getTitle attributes =
     attributes
-    |> Seq.tryPick (function Title t -> Some t | _ -> None)
+    |> Seq.tryPick (
+        function
+        | Title t -> Some t
+        | _ -> None
+    )
 
 let getDescription attributes =
     attributes
-    |> Seq.tryPick (function Description d when notNullOrEmpty d -> Some d | _ -> None)
+    |> Seq.tryPick (
+        function
+        | Description d when notNullOrEmpty d -> Some d
+        | _ -> None
+    )
 
 let readAssembly fileName =
     if verbose then
         traceVerbose (sprintf "Loading assembly metadata for %s" fileName)
+
     let assembly = AssemblyMetadata.readWithAttributes packageAttributes fileName
-    assembly,assembly.Name,Some assembly.Version,fileName
+    assembly, assembly.Name, Some assembly.Version, fileName
 
 
-let readAssemblyFromProjFile buildConfig buildPlatform (projectFile : ProjectFile) =
+let readAssemblyFromProjFile buildConfig buildPlatform (projectFile: ProjectFile) =
     let root = Path.GetDirectoryName projectFile.FileName
     let subFolder = projectFile.GetOutputDirectory buildConfig buildPlatform None
     let assemblyName = projectFile.GetAssemblyName()
+
     FileInfo(Path.Combine(root, subFolder, assemblyName) |> normalizePath).FullName
     |> readAssembly
 
-let loadAssemblyAttributes (assembly:AssemblyMetadata.AssemblyMetadata) = assembly.Attributes
+let loadAssemblyAttributes (assembly: AssemblyMetadata.AssemblyMetadata) = assembly.Attributes
 
 
 let (|Valid|Invalid|) md =
     match md with
-    | { ProjectCoreInfo.Id = Some id'; Version = Some v; Authors = Some a; Description = Some d; Symbols = s } ->
-        Valid { CompleteCoreInfo.Id = id'
-                Version = Some v
-                Authors = a
-                Description = d
-                Symbols = s }
+    | {
+          ProjectCoreInfo.Id = Some id'
+          Version = Some v
+          Authors = Some a
+          Description = Some d
+          Symbols = s
+      } ->
+        Valid {
+            CompleteCoreInfo.Id = id'
+            Version = Some v
+            Authors = a
+            Description = d
+            Symbols = s
+        }
     | _ -> Invalid
 
 let addDependencyToFrameworkGroup framework dependencyGroups dependencyWithFwRestriction =
@@ -109,7 +143,7 @@ let addDependencyToFrameworkGroup framework dependencyGroups dependencyWithFwRes
         match fwOption with
         | None -> true
         | Some fw ->
-            if fwRestriction.IsSupersetOf (FrameworkRestriction.Exactly fw) then
+            if fwRestriction.IsSupersetOf(FrameworkRestriction.Exactly fw) then
                 true
             else
                 false
@@ -117,79 +151,114 @@ let addDependencyToFrameworkGroup framework dependencyGroups dependencyWithFwRes
     dependencyGroups
     |> List.tryFind (fun g -> g.Framework = framework)
     |> function
-    | None ->
-        if isCompatibleWith framework then
-            let newGroup = OptionalDependencyGroup.For framework [dependency]
-            newGroup :: dependencyGroups
-        else
-            dependencyGroups
-    | _ ->
-        dependencyGroups
-        |> List.map (fun g ->
-            if g.Framework <> framework then g
+        | None ->
+            if isCompatibleWith framework then
+                let newGroup = OptionalDependencyGroup.For framework [ dependency ]
+                newGroup :: dependencyGroups
             else
-                if isCompatibleWith g.Framework then
-                    { g with Dependencies = dependency :: g.Dependencies }
+                dependencyGroups
+        | _ ->
+            dependencyGroups
+            |> List.map (fun g ->
+                if g.Framework <> framework then
+                    g
+                else if isCompatibleWith g.Framework then
+                    {
+                        g with
+                            Dependencies = dependency :: g.Dependencies
+                    }
                 else
-                    g)
+                    g
+            )
 
-let addDependency (templateFile : TemplateFile) (dependency : PackageName * VersionRequirement * FrameworkRestrictions) =
+let addDependency (templateFile: TemplateFile) (dependency: PackageName * VersionRequirement * FrameworkRestrictions) =
     match templateFile with
     | CompleteTemplate(core, opt) ->
-        let packageName = dependency |> (fun (n,_,_) -> n)
+        let packageName = dependency |> (fun (n, _, _) -> n)
+
         let newDeps =
             opt.DependencyGroups
-            |> List.tryFind (fun g ->
-                g.Dependencies
-                |> List.tryFind (fun (n, _) -> n = packageName)
-                |> Option.isSome)
+            |> List.tryFind (fun g -> g.Dependencies |> List.tryFind (fun (n, _) -> n = packageName) |> Option.isSome)
             |> function
-            | Some _ -> opt.DependencyGroups
-            | None ->
-                match opt.DependencyGroups |> List.map (fun { Framework = tfm } -> tfm) with
-                | [] ->
-                    dependency |> addDependencyToFrameworkGroup None opt.DependencyGroups
-                | tfms ->
-                    // add to all dependency groups
-                    (opt.DependencyGroups, tfms)
-                    ||> List.fold (fun groups tfm -> dependency |> addDependencyToFrameworkGroup tfm groups)
+                | Some _ -> opt.DependencyGroups
+                | None ->
+                    match opt.DependencyGroups |> List.map (fun { Framework = tfm } -> tfm) with
+                    | [] -> dependency |> addDependencyToFrameworkGroup None opt.DependencyGroups
+                    | tfms ->
+                        // add to all dependency groups
+                        (opt.DependencyGroups, tfms)
+                        ||> List.fold (fun groups tfm -> dependency |> addDependencyToFrameworkGroup tfm groups)
 
-        { FileName = templateFile.FileName
-          Contents = CompleteInfo(core, { opt with DependencyGroups = newDeps }) }
+        {
+            FileName = templateFile.FileName
+            Contents = CompleteInfo(core, { opt with DependencyGroups = newDeps })
+        }
     | IncompleteTemplate ->
-        failwith (sprintf "You should only try to add dependencies to template files with complete metadata.%sFile: %s" Environment.NewLine templateFile.FileName)
+        failwith (
+            sprintf
+                "You should only try to add dependencies to template files with complete metadata.%sFile: %s"
+                Environment.NewLine
+                templateFile.FileName
+        )
 
-let excludeDependency (templateFile : TemplateFile) (exclude : PackageName) =
+let excludeDependency (templateFile: TemplateFile) (exclude: PackageName) =
     match templateFile with
     | CompleteTemplate(core, opt) ->
-        let newExcludes =
-            opt.ExcludedDependencies |> Set.add exclude
-        { FileName = templateFile.FileName
-          Contents = CompleteInfo(core, { opt with ExcludedDependencies = newExcludes }) }
-    | IncompleteTemplate ->
-        failwith (sprintf "You should only try to exclude dependencies to template files with complete metadata.%sFile: %s" Environment.NewLine templateFile.FileName)
+        let newExcludes = opt.ExcludedDependencies |> Set.add exclude
 
-let toFileWithOutputDirectory (p : ProjectFile) outputDirectory =
+        {
+            FileName = templateFile.FileName
+            Contents =
+                CompleteInfo(
+                    core,
+                    {
+                        opt with
+                            ExcludedDependencies = newExcludes
+                    }
+                )
+        }
+    | IncompleteTemplate ->
+        failwith (
+            sprintf
+                "You should only try to exclude dependencies to template files with complete metadata.%sFile: %s"
+                Environment.NewLine
+                templateFile.FileName
+        )
+
+let toFileWithOutputDirectory (p: ProjectFile) outputDirectory =
     Path.Combine(Path.GetDirectoryName p.FileName, outputDirectory, p.GetAssemblyName())
 
-let toFile config platform (p : ProjectFile) targetProfile =
-    p.GetOutputDirectory config platform targetProfile |> toFileWithOutputDirectory p
+let toFile config platform (p: ProjectFile) targetProfile =
+    p.GetOutputDirectory config platform targetProfile
+    |> toFileWithOutputDirectory p
 
-let addFile (source : string) (target : string) (templateFile : TemplateFile) =
+let addFile (source: string) (target: string) (templateFile: TemplateFile) =
     match templateFile with
-    | CompleteTemplate(core, opt) ->
-        { FileName = templateFile.FileName
-          Contents = CompleteInfo(core, { opt with Files = (source,target) :: opt.Files }) }
+    | CompleteTemplate(core, opt) -> {
+        FileName = templateFile.FileName
+        Contents =
+            CompleteInfo(
+                core,
+                {
+                    opt with
+                        Files = (source, target) :: opt.Files
+                }
+            )
+      }
     | IncompleteTemplate ->
-        failwith (sprintf "You should only try and add files to template files with complete metadata.%sFile: %s" Environment.NewLine templateFile.FileName)
+        failwith (
+            sprintf
+                "You should only try and add files to template files with complete metadata.%sFile: %s"
+                Environment.NewLine
+                templateFile.FileName
+        )
 
-let findBestDependencyTargetProfile dependencyTargetProfiles (targetProfile : TargetProfile option) =
+let findBestDependencyTargetProfile dependencyTargetProfiles (targetProfile: TargetProfile option) =
     match targetProfile with
     | None -> None
     | Some targetProfile ->
-        let exactMatch =
-             dependencyTargetProfiles
-             |> List.tryFind ((=) targetProfile)
+        let exactMatch = dependencyTargetProfiles |> List.tryFind ((=) targetProfile)
+
         match exactMatch with
         | Some x -> Some x
         | None ->
@@ -198,7 +267,7 @@ let findBestDependencyTargetProfile dependencyTargetProfiles (targetProfile : Ta
             |> List.sortDescending
             |> List.tryHead
 
-let getTargetDir (project : ProjectFile) targetProfile =
+let getTargetDir (project: ProjectFile) targetProfile =
     match project.BuildOutputTargetFolder with
     | Some x -> x
     | None ->
@@ -209,8 +278,23 @@ let getTargetDir (project : ProjectFile) targetProfile =
             | Some targetProfile -> sprintf "lib/%O/" targetProfile
             | None -> "lib/"
 
-let findDependencies (dependenciesFile : DependenciesFile) config platform (template : TemplateFile) (project : ProjectFile) lockDependencies minimumFromLockFile pinProjectReferences interprojectReferencesConstraint (projectWithTemplates : Map<string, Lazy<_> * ProjectFile * bool>) includeReferencedProjects (version :SemVerInfo option) cache =
-    let includeReferencedProjects = template.IncludeReferencedProjects || includeReferencedProjects
+let findDependencies
+    (dependenciesFile: DependenciesFile)
+    config
+    platform
+    (template: TemplateFile)
+    (project: ProjectFile)
+    lockDependencies
+    minimumFromLockFile
+    pinProjectReferences
+    interprojectReferencesConstraint
+    (projectWithTemplates: Map<string, Lazy<_> * ProjectFile * bool>)
+    includeReferencedProjects
+    (version: SemVerInfo option)
+    cache
+    =
+    let includeReferencedProjects =
+        template.IncludeReferencedProjects || includeReferencedProjects
 
     let interprojectReferencesConstraint =
         match interprojectReferencesConstraint with
@@ -226,12 +310,12 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
 
     let targetProfiles =
         match project.GetBuildTargetProfiles config platform with
-        | [] -> [None]
+        | [] -> [ None ]
         | x -> List.map Some x
 
     let projectDir = Path.GetDirectoryName project.FileName
 
-    let getPreReleaseStatus (v:SemVerInfo) =
+    let getPreReleaseStatus (v: SemVerInfo) =
         match v.PreRelease with
         | None -> PreReleaseStatus.No
         | _ -> PreReleaseStatus.All
@@ -246,16 +330,19 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
 
         interProjectDeps
         |> List.filter (fun proj -> proj <> project)
-        |> List.fold (fun (deps, files) p ->
-            match Map.tryFind p.FileName projectWithTemplates with
-            | Some (packagedTemplate,packagedProject,true) -> (packagedTemplate,packagedProject) :: deps, files
-            | _ ->
-                let p =
-                    match ProjectFile.TryLoad p.FileName with
-                    | Some p -> p
-                    | _ -> failwithf "Missing project reference in proj file %s" p.FileName
+        |> List.fold
+            (fun (deps, files) p ->
+                match Map.tryFind p.FileName projectWithTemplates with
+                | Some(packagedTemplate, packagedProject, true) -> (packagedTemplate, packagedProject) :: deps, files
+                | _ ->
+                    let p =
+                        match ProjectFile.TryLoad p.FileName with
+                        | Some p -> p
+                        | _ -> failwithf "Missing project reference in proj file %s" p.FileName
 
-                deps, p :: files) ([], [])
+                    deps, p :: files
+            )
+            ([], [])
 
     // Add the assembly + {.dll, .pdb, .xml, /*/.resources.dll} from this project
     let templateWithOutput =
@@ -270,12 +357,20 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
             seq {
                 for targetProfile in targetProfiles do
                     let targetDir = getTargetDir project targetProfile
+
                     for project in projects do
                         let dependencyTargetProfiles = project.GetBuildTargetProfiles config platform
-                        let dependencyTargetProfile = findBestDependencyTargetProfile dependencyTargetProfiles targetProfile
-                        let satelliteAssemblyName = Path.GetFileNameWithoutExtension(project.GetAssemblyName()) + ".resources.dll"
+
+                        let dependencyTargetProfile =
+                            findBestDependencyTargetProfile dependencyTargetProfiles targetProfile
+
+                        let satelliteAssemblyName =
+                            Path.GetFileNameWithoutExtension(project.GetAssemblyName()) + ".resources.dll"
+
                         let projectDir = Path.GetDirectoryName(Path.GetFullPath(project.FileName))
-                        let outputDir = Path.Combine(projectDir, project.GetOutputDirectory config platform dependencyTargetProfile)
+
+                        let outputDir =
+                            Path.Combine(projectDir, project.GetOutputDirectory config platform dependencyTargetProfile)
 
                         let satelliteWithFolders =
                             Directory.GetFiles(outputDir, satelliteAssemblyName, SearchOption.AllDirectories)
@@ -290,7 +385,10 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                         project.FindLocalizedLanguageNames()
                         |> List.filter (existedSatelliteLanguages.Contains >> not)
                         |> List.iter (fun lang ->
-                            traceWarnfn "Did not find satellite assembly for (%s) try building and running pack again." lang)
+                            traceWarnfn
+                                "Did not find satellite assembly for (%s) try building and running pack again."
+                                lang
+                        )
 
                         yield!
                             satelliteWithFolders
@@ -301,9 +399,7 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
             satelliteDlls
             |> Seq.fold (fun template (dllFile, targetDir) -> addFile dllFile.FullName targetDir template) template
 
-        let assemblyNames =
-            projects
-            |> List.map (fun proj -> proj.GetAssemblyName())
+        let assemblyNames = projects |> List.map (fun proj -> proj.GetAssemblyName())
 
         let additionalFiles =
             targetProfiles
@@ -311,6 +407,7 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                 let targetDir = getTargetDir project targetProfile
                 let outputDir = project.GetOutputDirectory config platform targetProfile
                 let path = Path.Combine(projectDir, outputDir)
+
                 assemblyNames
                 |> Seq.collect (fun assemblyFileName ->
                     let assemblyfi = FileInfo(assemblyFileName)
@@ -320,18 +417,27 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                     |> Array.map (fun f -> (targetDir, FileInfo f))
                     |> Array.filter (fun (_, fi) ->
                         let isSameFileName = (Path.GetFileNameWithoutExtension fi.Name) = name
+
                         let validExtensions =
                             match template.Contents with
                             | CompleteInfo(core, optional) ->
-                                if core.Symbols || optional.IncludePdbs then [".xml"; ".dll"; ".exe"; ".pdb"; ".mdb"]
-                                else [".xml"; ".dll"; ".exe";]
+                                if core.Symbols || optional.IncludePdbs then
+                                    [ ".xml"; ".dll"; ".exe"; ".pdb"; ".mdb" ]
+                                else
+                                    [ ".xml"; ".dll"; ".exe" ]
                             | ProjectInfo(core, optional) ->
-                                if core.Symbols  || optional.IncludePdbs then [".xml"; ".dll"; ".exe"; ".pdb"; ".mdb"]
-                                else [".xml"; ".dll"; ".exe";]
+                                if core.Symbols || optional.IncludePdbs then
+                                    [ ".xml"; ".dll"; ".exe"; ".pdb"; ".mdb" ]
+                                else
+                                    [ ".xml"; ".dll"; ".exe" ]
+
                         let isValidExtension =
-                            validExtensions
-                            |> List.exists (String.equalsIgnoreCase fi.Extension)
-                        isSameFileName && isValidExtension)))
+                            validExtensions |> List.exists (String.equalsIgnoreCase fi.Extension)
+
+                        isSameFileName && isValidExtension
+                    )
+                )
+            )
             |> Seq.toArray
 
         additionalFiles
@@ -348,62 +454,86 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
     let withDeps =
         deps
         |> List.map (fun (templateFile, _) ->
-               let evaluatedTemplate = templateFile.Force()
-               match evaluatedTemplate with
-               | CompleteTemplate(core, _) ->
-                   match core.Version with
-                   | Some v ->
-                       let versionConstraint = interprojectReferencesConstraint.CreateVersionRequirements v
-                       let anyFw = FrameworkRestrictions.ExplicitRestriction FrameworkRestriction.NoRestriction
-                       PackageName core.Id, VersionRequirement(versionConstraint, getPreReleaseStatus v), anyFw
-                   | None -> failwithf "There was no version given for %s." evaluatedTemplate.FileName
-               | IncompleteTemplate ->
-                   failwithf "You cannot create a dependency on a template file (%s) with incomplete metadata." evaluatedTemplate.FileName)
+            let evaluatedTemplate = templateFile.Force()
+
+            match evaluatedTemplate with
+            | CompleteTemplate(core, _) ->
+                match core.Version with
+                | Some v ->
+                    let versionConstraint = interprojectReferencesConstraint.CreateVersionRequirements v
+
+                    let anyFw =
+                        FrameworkRestrictions.ExplicitRestriction FrameworkRestriction.NoRestriction
+
+                    PackageName core.Id, VersionRequirement(versionConstraint, getPreReleaseStatus v), anyFw
+                | None -> failwithf "There was no version given for %s." evaluatedTemplate.FileName
+            | IncompleteTemplate ->
+                failwithf
+                    "You cannot create a dependency on a template file (%s) with incomplete metadata."
+                    evaluatedTemplate.FileName
+        )
         |> List.fold addDependency templateWithOutputAndExcludes
 
     // If project refs will not be packaged, add the assembly to the package
     let withDepsAndIncluded =
         targetProfiles
         |> List.collect (fun targetProfile ->
-                let targetDir = getTargetDir project targetProfile
-                files |>
-                List.map (fun file ->
-                        let dependencyTargetProfiles = file.GetBuildTargetProfiles config platform
-                        let dependencyTargetProfile = findBestDependencyTargetProfile dependencyTargetProfiles targetProfile
-                        (targetProfile, targetDir, file.GetOutputDirectory config platform dependencyTargetProfile, file)))
-        |> List.fold (fun templatefile (targetProfile, targetDir, outputDir, file) -> addFile (toFileWithOutputDirectory file outputDir) targetDir templatefile) withDeps
+            let targetDir = getTargetDir project targetProfile
 
-    let lockFile =
-        dependenciesFile.FindLockFile().FullName
-        |> LockFile.LoadFrom
+            files
+            |> List.map (fun file ->
+                let dependencyTargetProfiles = file.GetBuildTargetProfiles config platform
+
+                let dependencyTargetProfile =
+                    findBestDependencyTargetProfile dependencyTargetProfiles targetProfile
+
+                (targetProfile, targetDir, file.GetOutputDirectory config platform dependencyTargetProfile, file)
+            )
+        )
+        |> List.fold
+            (fun templatefile (targetProfile, targetDir, outputDir, file) ->
+                addFile (toFileWithOutputDirectory file outputDir) targetDir templatefile
+            )
+            withDeps
+
+    let lockFile = dependenciesFile.FindLockFile().FullName |> LockFile.LoadFrom
 
     let allReferences =
-        let getPackages (proj:ProjectFile) =
-            match proj.FindReferencesFile () with
+        let getPackages (proj: ProjectFile) =
+            match proj.FindReferencesFile() with
             | Some f ->
                 let refFile = ReferencesFile.FromFile f
+
                 refFile.Groups
                 |> Seq.map (fun kv -> kv.Value.NugetPackages |> List.map (fun p -> Some kv.Key, p, None))
                 |> List.concat
             | None -> []
 
-        [if includeReferencedProjects then
-            for proj in project.GetAllReferencedProjects(false, cache) |> Seq.filter ((<>) project) do
-                match Map.tryFind proj.FileName projectWithTemplates with
-                | Some (template, _, _) ->
-                    match template.Force() with
-                    | { Contents = CompleteInfo(core, _) } ->
-                        let versionConstraint =
-                            match core.Version with
-                            | Some v ->
-                                let vr = interprojectReferencesConstraint.CreateVersionRequirements v
-                                VersionRequirement(vr, getPreReleaseStatus v)
-                            | None -> VersionRequirement.AllReleases
+        [
+            if includeReferencedProjects then
+                for proj in project.GetAllReferencedProjects(false, cache) |> Seq.filter ((<>) project) do
+                    match Map.tryFind proj.FileName projectWithTemplates with
+                    | Some(template, _, _) ->
+                        match template.Force() with
+                        | { Contents = CompleteInfo(core, _) } ->
+                            let versionConstraint =
+                                match core.Version with
+                                | Some v ->
+                                    let vr = interprojectReferencesConstraint.CreateVersionRequirements v
+                                    VersionRequirement(vr, getPreReleaseStatus v)
+                                | None -> VersionRequirement.AllReleases
 
-                        yield None, { Name = PackageName core.Id; Settings = InstallSettings.Default }, Some versionConstraint
+                            yield
+                                None,
+                                {
+                                    Name = PackageName core.Id
+                                    Settings = InstallSettings.Default
+                                },
+                                Some versionConstraint
+                        | _ -> yield! getPackages proj
                     | _ -> yield! getPackages proj
-                | _ -> yield! getPackages proj
-         yield! getPackages project]
+            yield! getPackages project
+        ]
 
     // filter out any references that are transitive
     let distinctRefs = List.distinct allReferences
@@ -413,14 +543,15 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
         |> List.filter (fun (group, settings: Paket.PackageInstallSettings, _) ->
             let isDependencyOfAnyOtherDependency packageName =
                 distinctRefs
-                |> List.exists (fun (group, settings2,_) ->
-                    settings2.Name <> packageName &&
-                        match group with
-                        | Some groupName ->
-                            match lockFile.GetAllDependenciesOfSafe(groupName, settings2.Name) with
-                            | Some packages -> packages.Contains packageName
-                            | _ -> false
-                        | None -> false)
+                |> List.exists (fun (group, settings2, _) ->
+                    settings2.Name <> packageName
+                    && match group with
+                       | Some groupName ->
+                           match lockFile.GetAllDependenciesOfSafe(groupName, settings2.Name) with
+                           | Some packages -> packages.Contains packageName
+                           | _ -> false
+                       | None -> false
+                )
 
             match group with
             | None -> true
@@ -428,42 +559,46 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                 match dependenciesFile.Groups |> Map.tryFind groupName with
                 | None -> true
                 | Some group ->
-                    group.Packages |> List.exists (fun p -> p.Name = settings.Name) ||
-                        isDependencyOfAnyOtherDependency settings.Name |> not)
-        |> List.sortByDescending (fun (_, settings,_) -> settings.Name)
+                    group.Packages |> List.exists (fun p -> p.Name = settings.Name)
+                    || isDependencyOfAnyOtherDependency settings.Name |> not
+        )
+        |> List.sortByDescending (fun (_, settings, _) -> settings.Name)
 
     match refs with
-    | [] ->
-        withDepsAndIncluded
+    | [] -> withDepsAndIncluded
     | _ ->
         let deps =
             refs
             |> List.filter (fun (group, np, _) ->
                 match group with
-                | None ->  true
+                | None -> true
                 | Some groupName ->
                     try
                         // TODO: it would be nice if this data would be in the NuGet OData feed,
                         // then we would not need to parse every nuspec here
-                        let info =
-                            lockFile.Groups.[groupName].Resolution
-                            |> Map.tryFind np.Name
+                        let info = lockFile.Groups.[groupName].Resolution |> Map.tryFind np.Name
+
                         match info with
                         | None -> true
                         | Some rp ->
-                            let nuspec = Nuspec.LoadFromCache(np.Name,rp.Version)
+                            let nuspec = Nuspec.LoadFromCache(np.Name, rp.Version)
                             not nuspec.IsDevelopmentDependency
-                    with
-                    | _ -> true)
+                    with _ ->
+                        true
+            )
             |> List.map (fun (group, np, specificVersionRequirement) ->
-                let specificVersionRequirement = defaultArg specificVersionRequirement VersionRequirement.AllReleases
-                let noFrameworkRestriction = FrameworkRestrictions.ExplicitRestriction FrameworkRestriction.NoRestriction
+                let specificVersionRequirement =
+                    defaultArg specificVersionRequirement VersionRequirement.AllReleases
+
+                let noFrameworkRestriction =
+                    FrameworkRestrictions.ExplicitRestriction FrameworkRestriction.NoRestriction
+
                 match group with
                 | None ->
                     match version with
                     | Some v ->
                         let vr = interprojectReferencesConstraint.CreateVersionRequirements v
-                        np,VersionRequirement(vr, getPreReleaseStatus v),noFrameworkRestriction
+                        np, VersionRequirement(vr, getPreReleaseStatus v), noFrameworkRestriction
                     | None ->
                         if minimumFromLockFile then
                             let groupName =
@@ -474,18 +609,23 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                                 |> Option.map fst
 
                             match groupName with
-                            | None -> np,specificVersionRequirement,noFrameworkRestriction
+                            | None -> np, specificVersionRequirement, noFrameworkRestriction
                             | Some groupName ->
                                 let group = lockFile.GetGroup groupName
 
                                 let lockedVersion, fwRestriction =
                                     match Map.tryFind np.Name group.Resolution with
-                                    | Some resolvedPackage -> VersionRequirement(GreaterThan resolvedPackage.Version, getPreReleaseStatus resolvedPackage.Version), resolvedPackage.Settings.FrameworkRestrictions
+                                    | Some resolvedPackage ->
+                                        VersionRequirement(
+                                            GreaterThan resolvedPackage.Version,
+                                            getPreReleaseStatus resolvedPackage.Version
+                                        ),
+                                        resolvedPackage.Settings.FrameworkRestrictions
                                     | None -> specificVersionRequirement, noFrameworkRestriction
 
-                                np,lockedVersion,fwRestriction
+                                np, lockedVersion, fwRestriction
                         else
-                            np,specificVersionRequirement,noFrameworkRestriction
+                            np, specificVersionRequirement, noFrameworkRestriction
                 | Some groupName ->
                     let dependencyVersionRequirement =
                         if not lockDependencies then
@@ -495,33 +635,97 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                                 match List.tryFind (fun r -> r.Name = np.Name) group.Packages with
                                 | Some requirement ->
 
-                                    if minimumFromLockFile || requirement.VersionRequirement = VersionRequirement.NoRestriction then
+                                    if
+                                        minimumFromLockFile
+                                        || requirement.VersionRequirement = VersionRequirement.NoRestriction
+                                    then
                                         match lockFile.Groups |> Map.tryFind groupName with
-                                        | None -> Some (requirement.VersionRequirement, requirement.Settings.FrameworkRestrictions)
+                                        | None ->
+                                            Some(
+                                                requirement.VersionRequirement,
+                                                requirement.Settings.FrameworkRestrictions
+                                            )
                                         | Some group ->
                                             match Map.tryFind np.Name group.Resolution with
                                             | Some resolvedPackage ->
-                                                let pre = if minimumFromLockFile then getPreReleaseStatus resolvedPackage.Version else requirement.VersionRequirement.PreReleases
+                                                let pre =
+                                                    if minimumFromLockFile then
+                                                        getPreReleaseStatus resolvedPackage.Version
+                                                    else
+                                                        requirement.VersionRequirement.PreReleases
+
                                                 match requirement.VersionRequirement.Range with
                                                 | OverrideAll v ->
                                                     if v <> resolvedPackage.Version then
-                                                        failwithf "Versions in %s and %s are not identical for package %O." lockFile.FileName dependenciesFile.FileName np.Name
-                                                    Some(VersionRequirement(Specific resolvedPackage.Version,pre), resolvedPackage.Settings.FrameworkRestrictions)
+                                                        failwithf
+                                                            "Versions in %s and %s are not identical for package %O."
+                                                            lockFile.FileName
+                                                            dependenciesFile.FileName
+                                                            np.Name
+
+                                                    Some(
+                                                        VersionRequirement(Specific resolvedPackage.Version, pre),
+                                                        resolvedPackage.Settings.FrameworkRestrictions
+                                                    )
                                                 | Specific v ->
                                                     if v <> resolvedPackage.Version then
-                                                        failwithf "Versions in %s and %s are not identical for package %O." lockFile.FileName dependenciesFile.FileName np.Name
-                                                    Some(VersionRequirement(Specific resolvedPackage.Version,pre), resolvedPackage.Settings.FrameworkRestrictions)
+                                                        failwithf
+                                                            "Versions in %s and %s are not identical for package %O."
+                                                            lockFile.FileName
+                                                            dependenciesFile.FileName
+                                                            np.Name
+
+                                                    Some(
+                                                        VersionRequirement(Specific resolvedPackage.Version, pre),
+                                                        resolvedPackage.Settings.FrameworkRestrictions
+                                                    )
                                                 | Maximum v ->
                                                     if v = resolvedPackage.Version then
-                                                        Some(VersionRequirement(Specific resolvedPackage.Version,pre), resolvedPackage.Settings.FrameworkRestrictions)
+                                                        Some(
+                                                            VersionRequirement(Specific resolvedPackage.Version, pre),
+                                                            resolvedPackage.Settings.FrameworkRestrictions
+                                                        )
                                                     else
-                                                        Some(VersionRequirement(VersionRange.Range(VersionRangeBound.Including,resolvedPackage.Version,v,VersionRangeBound.Including),pre), resolvedPackage.Settings.FrameworkRestrictions)
-                                                | Range(_,_,v2,ub) ->
-                                                    Some(VersionRequirement(VersionRange.Range(VersionRangeBound.Including,resolvedPackage.Version,v2,ub),pre), resolvedPackage.Settings.FrameworkRestrictions)
-                                                | _ -> Some(VersionRequirement(Minimum resolvedPackage.Version,pre), resolvedPackage.Settings.FrameworkRestrictions)
-                                            | None -> Some (requirement.VersionRequirement, requirement.Settings.FrameworkRestrictions)
+                                                        Some(
+                                                            VersionRequirement(
+                                                                VersionRange.Range(
+                                                                    VersionRangeBound.Including,
+                                                                    resolvedPackage.Version,
+                                                                    v,
+                                                                    VersionRangeBound.Including
+                                                                ),
+                                                                pre
+                                                            ),
+                                                            resolvedPackage.Settings.FrameworkRestrictions
+                                                        )
+                                                | Range(_, _, v2, ub) ->
+                                                    Some(
+                                                        VersionRequirement(
+                                                            VersionRange.Range(
+                                                                VersionRangeBound.Including,
+                                                                resolvedPackage.Version,
+                                                                v2,
+                                                                ub
+                                                            ),
+                                                            pre
+                                                        ),
+                                                        resolvedPackage.Settings.FrameworkRestrictions
+                                                    )
+                                                | _ ->
+                                                    Some(
+                                                        VersionRequirement(Minimum resolvedPackage.Version, pre),
+                                                        resolvedPackage.Settings.FrameworkRestrictions
+                                                    )
+                                            | None ->
+                                                Some(
+                                                    requirement.VersionRequirement,
+                                                    requirement.Settings.FrameworkRestrictions
+                                                )
                                     else
-                                        Some (requirement.VersionRequirement, requirement.Settings.FrameworkRestrictions)
+                                        Some(
+                                            requirement.VersionRequirement,
+                                            requirement.Settings.FrameworkRestrictions
+                                        )
                                 | None ->
                                     match lockFile.Groups |> Map.tryFind groupName with
                                     | None -> None
@@ -531,28 +735,43 @@ let findDependencies (dependenciesFile : DependenciesFile) config platform (temp
                                         // to current locked version
                                         group.Resolution
                                         |> Map.tryFind np.Name
-                                        |> Option.map (fun transitive -> VersionRequirement(Minimum transitive.Version, getPreReleaseStatus transitive.Version), transitive.Settings.FrameworkRestrictions)
-                            else
-                                match lockFile.Groups |> Map.tryFind groupName with
-                                | None -> None
-                                | Some group ->
-                                    Map.tryFind np.Name group.Resolution
-                                    |> Option.map (fun resolvedPackage ->
-                                        let version = resolvedPackage.Version
-                                        VersionRequirement(Specific version, getPreReleaseStatus version), resolvedPackage.Settings.FrameworkRestrictions)
+                                        |> Option.map (fun transitive ->
+                                            VersionRequirement(
+                                                Minimum transitive.Version,
+                                                getPreReleaseStatus transitive.Version
+                                            ),
+                                            transitive.Settings.FrameworkRestrictions
+                                        )
+                        else
+                            match lockFile.Groups |> Map.tryFind groupName with
+                            | None -> None
+                            | Some group ->
+                                Map.tryFind np.Name group.Resolution
+                                |> Option.map (fun resolvedPackage ->
+                                    let version = resolvedPackage.Version
+
+                                    VersionRequirement(Specific version, getPreReleaseStatus version),
+                                    resolvedPackage.Settings.FrameworkRestrictions
+                                )
+
                     let dep, depFwRestriction =
                         match dependencyVersionRequirement with
                         | Some installed -> installed
                         | None -> failwithf "No package with id '%O' installed in group %O." np.Name groupName
 
-                    np, dep, depFwRestriction)
+                    np, dep, depFwRestriction
+            )
             |> List.map (fun (np, dep, depFwRestriction) ->
                 let fwRestriction =
                     match depFwRestriction, np.Settings.FrameworkRestrictions with
-                    | AutoDetectFramework, AutoDetectFramework -> ExplicitRestriction(FrameworkRestriction.NoRestriction)
+                    | AutoDetectFramework, AutoDetectFramework ->
+                        ExplicitRestriction(FrameworkRestriction.NoRestriction)
                     | AutoDetectFramework, ExplicitRestriction fr -> ExplicitRestriction fr
                     | ExplicitRestriction fr, AutoDetectFramework -> ExplicitRestriction fr
-                    | ExplicitRestriction fr1, ExplicitRestriction fr2 -> ExplicitRestriction (FrameworkRestriction.combineRestrictionsWithAnd fr1 fr2)
-                np.Name, dep, fwRestriction)
-        deps
-        |> List.fold addDependency withDepsAndIncluded
+                    | ExplicitRestriction fr1, ExplicitRestriction fr2 ->
+                        ExplicitRestriction(FrameworkRestriction.combineRestrictionsWithAnd fr1 fr2)
+
+                np.Name, dep, fwRestriction
+            )
+
+        deps |> List.fold addDependency withDepsAndIncluded

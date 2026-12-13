@@ -33,6 +33,10 @@ build.cmd KeepRunning        # Preview the site with fsdocs watch
 build.cmd BuildPackage SkipTests=true            # Skip all tests
 build.cmd BuildPackage SkipIntegrationTests=true # Skip integration tests only
 build.cmd BuildPackage SkipDocs=true             # Skip the documentation of local builds
+
+# Format the F# code with Fantomas, a local tool that `dotnet tool restore` installs
+dotnet fantomas .            # Format, before committing
+dotnet fantomas --check .    # Check only, as the CI does
 ```
 
 The build only needs the .NET SDK, on every OS: Paket is a .NET tool since 12.0, and neither Mono nor
