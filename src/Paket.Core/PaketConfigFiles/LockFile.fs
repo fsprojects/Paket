@@ -940,9 +940,13 @@ type LockFile (fileName:string, groups: Map<GroupName,LockFileGroup>) =
 
             let groupName,_packageName = visitKey
             for dep in deps do
-                let deps = this.GetDirectDependenciesOfSafe(groupName,dep,referencesFile.FileName)
-                let packagageSettings = { p with Settings = { p.Settings with Aliases = Map.empty }}
-                toVisit <- Set.add ((groupName,dep),packagageSettings,deps) toVisit
+                // usedPackageKeys holds the packages of paket.references restored for this target, which
+                // went into toVisit with their own settings before this loop. An entry with the settings
+                // of p would sort before theirs when p.Name comes first, and be visited instead
+                if not (usedPackageKeys.Contains((groupName,dep))) then
+                    let deps = this.GetDirectDependenciesOfSafe(groupName,dep,referencesFile.FileName)
+                    let packagageSettings = { p with Settings = { p.Settings with Aliases = Map.empty }}
+                    toVisit <- Set.add ((groupName,dep),packagageSettings,deps) toVisit
 
         let emitted = HashSet<_>()
         [while visited.Count > 0 do

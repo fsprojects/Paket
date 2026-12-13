@@ -255,26 +255,34 @@ let ``#4307 restore keeps the transitive packages that the framework provides wi
         [ "net10.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ]
           "net8.0", [ "PruningTest.Dependency/1.0.0"; "PruningTest.Library/1.0.0"; "System.Memory/4.6.3" ] ]
 
-/// The property PaketPropsLoaded, and the codes of the NoWarn of each PackageReference item that CollectPackageReferences
-/// gives, as a set, as NuGet reads them
-let private packageReferenceNoWarns msbuildArgs projectDir =
+/// The property PaketPropsLoaded, and the value of a metadata, as NoWarn, of each PackageReference item that
+/// CollectPackageReferences gives, as NuGet reads them
+let private packageReferenceMetadata (metadata: string) msbuildArgs projectDir =
     let output =
         directDotnet true (sprintf "msbuild %s -t:CollectPackageReferences -getItem:PackageReference -getProperty:PaketPropsLoaded" msbuildArgs) projectDir
         |> Seq.map OutputMsg.getMessage
         |> String.concat Environment.NewLine
     use result = Text.Json.JsonDocument.Parse output
     let paketPropsLoaded = result.RootElement.GetProperty("Properties").GetProperty("PaketPropsLoaded").GetString()
-    let noWarns =
+    let values =
         [ for item in result.RootElement.GetProperty("Items").GetProperty("PackageReference").EnumerateArray() do
             let package = item.GetProperty("Identity").GetString()
             if not (isReferenceAssemblies package) then
-                let noWarn =
-                    match item.TryGetProperty "NoWarn" with
-                    | true, noWarn -> noWarn.GetString()
+                let value =
+                    match item.TryGetProperty metadata with
+                    | true, value -> value.GetString()
                     | _ -> ""
-                package, noWarn.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries) |> Set.ofArray ]
+                package, value ]
         |> List.sort
-    paketPropsLoaded, noWarns
+    paketPropsLoaded, values
+
+/// The property PaketPropsLoaded, and the codes of the NoWarn of each PackageReference item, as a set
+let private packageReferenceNoWarns msbuildArgs projectDir =
+    let paketPropsLoaded, noWarns = packageReferenceMetadata "NoWarn" msbuildArgs projectDir
+    paketPropsLoaded,
+    noWarns
+    |> List.map (fun (package, noWarn: string) ->
+        package, noWarn.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries) |> Set.ofArray)
 
 [<Test>]
 let ``#4307 design-time builds suppress NU1510 for the transitive packages only``() =
@@ -336,3 +344,17 @@ let ``#4307 restore warns NU1510 for a package of paket.references that the fram
         Assert.Fail(sprintf "expected NU1510 for System.Memory of direct.csproj, among the NU1510 warnings %A" warnings)
     // The warnings of a referenced project end with the restored project in brackets
     warnings |> List.filter (fun msg -> msg.Contains "single.csproj") |> shouldEqual []
+
+[<Test>]
+let ``Restore excludes the assets of each setting of a package that has several``() =
+    let scenario = "packageref-specs" @@ "combined_settings"
+    use __ = prepareSdk scenario
+    let wd = scenarioTempPath scenario
+    directDotnet true "restore test.csproj" wd |> ignore
+
+    // The exact value, so that an empty or a repeated entry shows
+    let excludeAssets = [ "FSharp.Core", "runtime;contentFiles;build;buildMultitargeting;buildTransitive" ]
+    // In a build, the PackageReference items come from Paket.Restore.targets
+    packageReferenceMetadata "ExcludeAssets" "test.csproj" wd |> snd |> shouldEqual excludeAssets
+    // In a design-time build, they come from the paket.props of the restore
+    packageReferenceMetadata "ExcludeAssets" "test.csproj -p:DesignTimeBuild=true" wd |> shouldEqual ("true", excludeAssets)
