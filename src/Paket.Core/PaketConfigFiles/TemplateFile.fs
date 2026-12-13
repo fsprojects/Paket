@@ -210,7 +210,6 @@ type TemplateFileContents =
 type TemplateFile =
     { FileName : string
       Contents : TemplateFileContents }
-
     with
         member x.IncludeReferencedProjects =
             match x.Contents with
