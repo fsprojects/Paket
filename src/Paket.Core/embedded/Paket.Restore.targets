@@ -261,13 +261,16 @@
 				<ImportTargets Condition="%(PaketReferencesFileLinesInfo.Splits) &gt;= 8">$([System.String]::Copy('%(PaketReferencesFileLines.Identity)').Split(',')[7])</ImportTargets>
 				<Aliases Condition="%(PaketReferencesFileLinesInfo.Splits) &gt;= 9">$([System.String]::Copy('%(PaketReferencesFileLines.Identity)').Split(',')[8])</Aliases>
 				<ReferenceCondition Condition="%(PaketReferencesFileLinesInfo.Splits) &gt;= 10">$([System.String]::Copy('%(PaketReferencesFileLines.Identity)').Split(',')[9])</ReferenceCondition>
+				<!-- Each setting adds the assets that it excludes to those of the settings above: this is done here, as the
+				     PackageReference below can't read its own ExcludeAssets, while it batches over PaketReferencesFileLinesInfo -->
+				<ExcludeAssets Condition=" '%(PaketReferencesFileLinesInfo.CopyLocal)' == 'false' Or '%(PaketReferencesFileLinesInfo.AllPrivateAssets)' == 'exclude' ">runtime</ExcludeAssets>
+				<ExcludeAssets Condition=" '%(PaketReferencesFileLinesInfo.OmitContent)' == 'true' ">$([System.String]::Copy('%(PaketReferencesFileLinesInfo.ExcludeAssets);contentFiles').TrimStart(';'))</ExcludeAssets>
+				<ExcludeAssets Condition=" '%(PaketReferencesFileLinesInfo.ImportTargets)' == 'false' ">$([System.String]::Copy('%(PaketReferencesFileLinesInfo.ExcludeAssets);build;buildMultitargeting;buildTransitive').TrimStart(';'))</ExcludeAssets>
 			</PaketReferencesFileLinesInfo>
 			<PackageReference Condition=" ('$(ManagePackageVersionsCentrally)' != 'true' Or '%(PaketReferencesFileLinesInfo.Reference)' == 'Direct') AND ('%(PaketReferencesFileLinesInfo.ReferenceCondition)' == 'true' Or $(%(PaketReferencesFileLinesInfo.ReferenceCondition)) == 'true')" Include="%(PaketReferencesFileLinesInfo.PackageName)">
 				<Version Condition=" '$(ManagePackageVersionsCentrally)' != 'true' ">%(PaketReferencesFileLinesInfo.PackageVersion)</Version>
 				<PrivateAssets Condition=" ('%(PaketReferencesFileLinesInfo.AllPrivateAssets)' == 'true') Or ('$(PackAsTool)' == 'true') ">All</PrivateAssets>
-				<ExcludeAssets Condition=" %(PaketReferencesFileLinesInfo.CopyLocal) == 'false' or %(PaketReferencesFileLinesInfo.AllPrivateAssets) == 'exclude'">runtime</ExcludeAssets>
-				<ExcludeAssets Condition=" %(PaketReferencesFileLinesInfo.OmitContent) == 'true'">$(ExcludeAssets);contentFiles</ExcludeAssets>
-				<ExcludeAssets Condition=" %(PaketReferencesFileLinesInfo.ImportTargets) == 'false'">$(ExcludeAssets);build;buildMultitargeting;buildTransitive</ExcludeAssets>
+				<ExcludeAssets Condition=" '%(PaketReferencesFileLinesInfo.ExcludeAssets)' != '' ">%(PaketReferencesFileLinesInfo.ExcludeAssets)</ExcludeAssets>
 				<Aliases Condition=" %(PaketReferencesFileLinesInfo.Aliases) != ''">%(PaketReferencesFileLinesInfo.Aliases)</Aliases>
 				<Publish Condition=" '$(PackAsTool)' == 'true' ">true</Publish>
 				<AllowExplicitVersion>true</AllowExplicitVersion>

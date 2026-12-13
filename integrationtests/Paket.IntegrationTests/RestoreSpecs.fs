@@ -338,3 +338,17 @@ let ``#4307 restore warns NU1510 for a package of paket.references that the fram
         Assert.Fail(sprintf "expected NU1510 for System.Memory of direct.csproj, among the NU1510 warnings %A" warnings)
     // The warnings of a referenced project end with the restored project in brackets
     warnings |> List.filter (fun msg -> msg.Contains "single.csproj") |> shouldEqual []
+
+[<Test>]
+let ``Restore excludes the assets of each setting of a package that has several``() =
+    let scenario = "packageref-specs" @@ "combined_settings"
+    use __ = prepareSdk scenario
+    let wd = scenarioTempPath scenario
+    directDotnet true "restore test.csproj" wd |> ignore
+
+    let excludeAssets =
+        [ "FSharp.Core", set [ "runtime"; "contentFiles"; "build"; "buildMultitargeting"; "buildTransitive" ] ]
+    // In a build, the PackageReference items come from Paket.Restore.targets
+    packageReferenceMetadata "ExcludeAssets" "test.csproj" wd |> snd |> shouldEqual excludeAssets
+    // In a design-time build, they come from the paket.props of the restore
+    packageReferenceMetadata "ExcludeAssets" "test.csproj -p:DesignTimeBuild=true" wd |> shouldEqual ("true", excludeAssets)
