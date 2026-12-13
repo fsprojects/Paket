@@ -21,6 +21,22 @@ context it creates. Only one target name is accepted.
 The build no longer needs Mono: Paket 12 runs as a .NET tool only, and the `paket.exe` stub of
 `src/Paket.LegacyStub` builds against the .NET Framework reference assemblies package.
 
+# Notes about the formatting of the F# code
+
+The F# code is formatted with [Fantomas](https://fsprojects.github.io/fantomas/), a local tool of
+`.config/dotnet-tools.json` that `dotnet tool restore` installs. Run `dotnet fantomas .` before
+committing: the CI runs `dotnet fantomas --check .` and fails when a file needs formatting.
+
+* The settings are in the `[*.{fs,fsi,fsx}]` section of `.editorconfig`: the defaults of Fantomas,
+  except for the `stroustrup` style for records, lists and other brackets, a `|` before the first
+  case of a union, the closing parenthesis of a multiline lambda on a line of its own, and LF line
+  endings.
+* `.fantomasignore` lists the folders that Fantomas leaves as they are: the fixtures of the
+  integration tests and the files that Paket restores or generates.
+* The commit that formatted the whole code base is listed in `.git-blame-ignore-revs`. GitHub skips
+  it in its blame view; for `git blame`, run once
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
 # Notes about the Paket F# Interactive extension
 
 Some pointers to help efforts to foster the F# Interactive extension ecosystem:
