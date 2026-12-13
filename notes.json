@@ -23,24 +23,8 @@
       "note": "PR opened; unbuilt in that run; retry restore/build/tests with current network policy"
     },
     {
-      "issue": 4461,
-      "pr": 4463,
-      "branch": "repo-assist/fix-issue-4461-cold-git-cache",
-      "status": "open",
-      "updated_at": "2026-10-25",
-      "note": "PR opened; Paket.Core builds after dotnet tool restore + paket restore --group Main"
-    },
-    {
-      "issue": 4329,
-      "pr": 4469,
-      "branch": "repo-assist/fix-issue-4329-merge-reference-lines",
-      "status": "open",
-      "updated_at": "2026-11-01",
-      "note": "Merged master 2026-11-06 (RELEASE_NOTES conflict); ReferencesFileSpecs 30 pass"
-    },
-    {
       "issue": 4193,
-      "pr": null,
+      "pr": 4515,
       "branch": "repo-assist/fix-issue-4193-projectref-wildcard",
       "status": "open",
       "updated_at": "2026-12-12",
