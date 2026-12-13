@@ -67,6 +67,8 @@ let hullLockFile = LockFile.Parse("Test",toLines """NUGET
     Argu (4.2.1)
       FSharp.Core (>= 3.1.2)
     FSharp.Core (3.1.2.5)
+      System.ValueTuple (>= 4.4)
+    System.ValueTuple (4.4)
 """)
 
 let hullSettingsFor targetProfile referencesFileContent packageName =
@@ -102,6 +104,14 @@ let ``should give a package that only a package of paket.references depends on t
     let settings = hullSettingsOf "Argu copy_local: false" "FSharp.Core"
 
     settings.CopyLocal |> shouldEqual (Some false)
+
+[<Test>]
+let ``should give a package that only a package of paket.references depends on the settings of that package, not those of another package of paket.references that depends on it``() =
+    let settings =
+        hullSettingsOf """Argu copy_local: false
+FSharp.Core""" "System.ValueTuple"
+
+    settings.CopyLocal |> shouldEqual None
 
 [<Test>]
 let ``should give a package of paket.references excluded for the target framework the settings of another package of paket.references that depends on it``() =
