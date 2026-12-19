@@ -124,7 +124,7 @@ type NuGetPackageCache = {
     CacheVersion: string
 } with
 
-    static member CurrentCacheVersion = "8.2"
+    static member CurrentCacheVersion = "8.3"
 
     member this.WithDependencies(dependencies: (PackageName * VersionRequirement * FrameworkRestrictions) list) = {
         this with

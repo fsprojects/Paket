@@ -651,3 +651,79 @@ nuget B"""
         (TargetProfile.SinglePlatform(FrameworkIdentifier.DotNetStandard DotNetStandardVersion.V2_0))
     )
     |> shouldEqual true
+
+// Bson declares Json for each of its target frameworks, as Newtonsoft.Json.Bson declares Newtonsoft.Json,
+// and OnlyNs21 for netstandard2.1 only, which net48 can't use.
+let graph10 =
+    GraphOfNuspecs [
+        """<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+  <metadata>
+    <id>Bson</id>
+    <version>1.0.3</version>
+    <dependencies>
+      <group targetFramework=".NETFramework4.5">
+        <dependency id="Json" version="13.0.1" />
+      </group>
+      <group targetFramework=".NETStandard2.0">
+        <dependency id="Json" version="13.0.1" />
+      </group>
+      <group targetFramework=".NETStandard2.1">
+        <dependency id="Json" version="13.0.1" />
+        <dependency id="OnlyNs21" version="1.0.0" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>
+    """
+        """<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+  <metadata>
+    <id>Json</id>
+    <version>13.0.1</version>
+  </metadata>
+</package>
+    """
+        """<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd">
+  <metadata>
+    <id>OnlyNs21</id>
+    <version>1.0.0</version>
+  </metadata>
+</package>
+    """
+    ]
+
+[<Test>]
+let ``i004274 should resolve the dependencies declared for netstandard2.1 with framework net8.0-windows`` () =
+    let config =
+        """
+source https://nuget.org/api/v2
+framework: net8.0-windows
+
+nuget Bson"""
+
+    DependenciesFile.FromSource(config)
+    |> resolve graph10 UpdateMode.UpdateAll
+    |> Map.keys
+    |> Seq.map string
+    |> Seq.sort
+    |> List.ofSeq
+    |> shouldEqual [ "Bson"; "Json"; "OnlyNs21" ]
+
+[<Test>]
+let ``i004274 should resolve the dependencies that net48 doesn't need with framework net8.0-windows and net48`` () =
+    let config =
+        """
+source https://nuget.org/api/v2
+framework: net8.0-windows, net48
+
+nuget Bson"""
+
+    DependenciesFile.FromSource(config)
+    |> resolve graph10 UpdateMode.UpdateAll
+    |> Map.keys
+    |> Seq.map string
+    |> Seq.sort
+    |> List.ofSeq
+    |> shouldEqual [ "Bson"; "Json"; "OnlyNs21" ]
