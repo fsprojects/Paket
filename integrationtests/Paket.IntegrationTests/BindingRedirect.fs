@@ -321,6 +321,34 @@ let ``#4299 redirects to the assemblies of an old-format project referenced thro
     // project gets the assembly of lib/net40 by copy-local, not the one of lib/net45
     redirectedVersion config "nunit.framework" |> shouldEqual "3.0.5813.39032"
 
+/// The version that the redirect of NUnit in projectB redirects to after an install of the scenario of
+/// #1621 with `redirects` instead of its `redirects: on`.
+let private nunitRedirectOfProjectBIn1621 (redirects: string) =
+    let scenario = "i001621-different-framework"
+    use __ = prepare scenario
+    let root = scenarioTempPath scenario
+    let dependenciesPath = Path.Combine(root, "paket.dependencies")
+
+    let dependencies =
+        File.ReadAllText(dependenciesPath).Replace("redirects: on", redirects)
+
+    dependencies |> shouldContainText redirects
+    File.WriteAllText(dependenciesPath, dependencies)
+
+    directPaket "install" scenario |> ignore<string>
+
+    let config =
+        File.ReadAllText(Path.Combine(root, "projectB", "app.config"))
+        |> normalizeLineEndings
+
+    redirectedVersion config "nunit.framework"
+
+[<Test>]
+let ``#1621 redirects to the assembly of the framework of the project with redirects force`` () =
+    // the assembly of lib/net45, the framework of projectB, rather than the one of lib/net40, the
+    // framework of projectA, which projectB references
+    nunitRedirectOfProjectBIn1621 "redirects: force" |> shouldEqual "3.0.5813.39031"
+
 [<Test>]
 let ``#1783 generates binding redirect when assembly with different version of main group`` () =
     let scenario = "i001783-different-versions"

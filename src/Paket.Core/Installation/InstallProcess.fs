@@ -478,6 +478,13 @@ let private applyBindingRedirects
                |> Seq.filter (fun a -> assembly.Name = a.RefName)
                |> Seq.exists (fun a -> assembly.Version > a.RefVersion)
         )
+        // the output of the project holds the assembly of one of its own profiles, when there is one,
+        // rather than the assembly of the profile of a referenced project
+        |> Seq.groupBy (fun (assembly, _, _, _, _) -> assembly.Name)
+        |> Seq.map (fun (_, candidates) ->
+            candidates
+            |> Seq.maxBy (fun (assembly, _, _, _, profile) -> Seq.contains profile targetProfiles, assembly.Version)
+        )
         |> Seq.map (fun (assembly, token, _, _, _) -> {
             BindingRedirect.AssemblyName = assembly.Name
             Version = assembly.Version.ToString()
