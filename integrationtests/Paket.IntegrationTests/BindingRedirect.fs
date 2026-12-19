@@ -322,8 +322,9 @@ let ``#4299 redirects to the assemblies of an old-format project referenced thro
     redirectedVersion config "nunit.framework" |> shouldEqual "3.0.5813.39032"
 
 /// The version that the redirect of NUnit in projectB redirects to after an install of the scenario of
-/// #1621 with `redirects` instead of its `redirects: on`.
-let private nunitRedirectOfProjectBIn1621 (redirects: string) =
+/// #1621 with `redirects` instead of its `redirects: on`, and `projectBReferences` as paket.references
+/// of projectB.
+let private nunitRedirectOfProjectBIn1621 (redirects: string) (projectBReferences: string) =
     let scenario = "i001621-different-framework"
     use __ = prepare scenario
     let root = scenarioTempPath scenario
@@ -334,6 +335,7 @@ let private nunitRedirectOfProjectBIn1621 (redirects: string) =
 
     dependencies |> shouldContainText redirects
     File.WriteAllText(dependenciesPath, dependencies)
+    File.WriteAllText(Path.Combine(root, "projectB", "paket.references"), projectBReferences)
 
     directPaket "install" scenario |> ignore<string>
 
@@ -347,7 +349,14 @@ let private nunitRedirectOfProjectBIn1621 (redirects: string) =
 let ``#1621 redirects to the assembly of the framework of the project with redirects force`` () =
     // the assembly of lib/net45, the framework of projectB, rather than the one of lib/net40, the
     // framework of projectA, which projectB references
-    nunitRedirectOfProjectBIn1621 "redirects: force" |> shouldEqual "3.0.5813.39031"
+    nunitRedirectOfProjectBIn1621 "redirects: force" "NUnit"
+    |> shouldEqual "3.0.5813.39031"
+
+[<Test>]
+let ``#1621 redirects with redirects force set only in paket.references`` () =
+    // the group sets no redirects: only the setting of NUnit in projectB/paket.references asks for one
+    nunitRedirectOfProjectBIn1621 "// no redirects for the group" "NUnit redirects: force"
+    |> shouldEqual "3.0.5813.39031"
 
 [<Test>]
 let ``#1783 generates binding redirect when assembly with different version of main group`` () =

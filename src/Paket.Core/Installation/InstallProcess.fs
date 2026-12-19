@@ -413,7 +413,14 @@ let private applyBindingRedirects
 
         let targetProfiles = projectFile.GetTargetProfiles()
 
-        let assemblies =
+        let createsRedirects redirects =
+            match redirects with
+            | Some BindingRedirectsSettings.On
+            | Some BindingRedirectsSettings.Force -> true
+            | Some BindingRedirectsSettings.Off
+            | None -> false
+
+        let packages =
             extractedPackages
             |> Seq.filter (fun (model, _redirects) ->
                 match model.Kind with
@@ -425,31 +432,44 @@ let private applyBindingRedirects
                  redirectsFromReference model.PackageName
                  |> Option.fold (fun _ x -> Some x) redirects)
             )
-            |> Seq.collect (fun (model, redirects) ->
-                dependencies
-                |> Set.filter (fst >> ((=) model.PackageName))
-                |> Seq.collect (fun (_, profile) ->
-                    model.GetLegacyReferences profile |> Seq.map (fun x -> x, redirects, profile)
+            |> Seq.toList
+
+        // Only the packages with redirects on or force get a redirect, and only into the config file of the
+        // project, or a new one with createNewBindingFiles: the assemblies of the other packages only tell
+        // whether those need one, so that without such a package or such a file, no assembly needs to be read
+        let assemblies =
+            if
+                packages |> List.exists (snd >> createsRedirects)
+                && (createNewBindingFiles || Option.isSome (projectFile.TryFindConfigFile()))
+            then
+                packages
+                |> Seq.collect (fun (model, redirects) ->
+                    dependencies
+                    |> Set.filter (fst >> ((=) model.PackageName))
+                    |> Seq.collect (fun (_, profile) ->
+                        model.GetLegacyReferences profile |> Seq.map (fun x -> x, redirects, profile)
+                    )
                 )
-            )
-            |> Seq.groupBy (fun (p, _, profile) -> profile, FileInfo(p.Path).Name)
-            |> Seq.choose (fun (_, librariesForPackage) ->
-                librariesForPackage
-                |> Seq.choose (fun (library, redirects, profile) ->
-                    try
-                        let assembly = AssemblyMetadata.read library.Path
-                        Some(assembly, assembly.PublicKeyToken, assembly.References, redirects, profile)
-                    with _ ->
-                        None
+                |> Seq.groupBy (fun (p, _, profile) -> profile, FileInfo(p.Path).Name)
+                |> Seq.choose (fun (_, librariesForPackage) ->
+                    librariesForPackage
+                    |> Seq.choose (fun (library, redirects, profile) ->
+                        try
+                            let assembly = AssemblyMetadata.read library.Path
+                            Some(assembly, assembly.PublicKeyToken, assembly.References, redirects, profile)
+                        with _ ->
+                            None
+                    )
+                    |> Seq.sortBy (fun (assembly, _, _, _, _) -> assembly.Version)
+                    |> Seq.toList
+                    |> List.rev
+                    |> function
+                        | head :: _ -> Some head
+                        | _ -> None
                 )
-                |> Seq.sortBy (fun (assembly, _, _, _, _) -> assembly.Version)
-                |> Seq.toList
-                |> List.rev
-                |> function
-                    | head :: _ -> Some head
-                    | _ -> None
-            )
-            |> Seq.cache
+                |> Seq.cache
+            else
+                Seq.empty
 
         let referencesDifferentProfiles assemblyName assemblyVersion profile =
             (targetProfiles |> Seq.exists ((=) profile))
@@ -463,13 +483,7 @@ let private applyBindingRedirects
         |> Seq.choose (fun (assembly, token, refs, redirects, profile) ->
             token |> Option.map (fun token -> (assembly, token, refs, redirects, profile))
         )
-        |> Seq.filter (fun (_, _, _, redirects, _) ->
-            match redirects with
-            | Some BindingRedirectsSettings.On
-            | Some BindingRedirectsSettings.Force -> true
-            | Some BindingRedirectsSettings.Off -> false
-            | _ -> false
-        )
+        |> Seq.filter (fun (_, _, _, redirects, _) -> createsRedirects redirects)
         |> Seq.filter (fun (assembly, _, _, redirects, profile) ->
             redirects = Some BindingRedirectsSettings.Force
             || referencesDifferentProfiles assembly.Name assembly.Version profile
