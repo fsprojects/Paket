@@ -320,7 +320,7 @@ let private applyBindingRedirects
     (extractedPackages: seq<InstallModel * _>)
     =
 
-    let dependencyGraph = Dictionary<_, Set<_>>()
+    let dependencyGraph = Dictionary<_, Set<_> * Set<_>>()
     let referenceFiles = Dictionary<_, ReferencesFile option>()
 
     let referenceFile (projectFile: ProjectFile) =
@@ -330,6 +330,8 @@ let private applyBindingRedirects
         referenceFiles |> getOrAdd projectFile referenceFile
 
 
+    /// The (package, profile) pairs of the assemblies that the project and the projects that it references
+    /// use, and the packages that the project passes on to the SDK projects that reference it.
     let rec dependencies (projectFile: ProjectFile) =
         let reportBrokenDep (src: string) (target: string) =
             if brokenDeps.Add(src, target) then
@@ -337,33 +339,67 @@ let private applyBindingRedirects
 
         match referenceFile projectFile with
         | Some referenceFile ->
-            projectFile.GetInterProjectDependencies()
-            |> Seq.map (fun r ->
-                let found = getOrAdd r.Path ProjectFile.TryLoad projectCache
+            let targetProfiles = projectFile.GetTargetProfiles()
 
-                match found with
-                | Some prj -> Some prj
-                | None ->
-                    reportBrokenDep projectFile.FileName r.Path
-                    None
-            )
+            let referencedProjects =
+                projectFile.GetInterProjectDependencies()
+                |> Seq.map (fun r ->
+                    let found = getOrAdd r.Path ProjectFile.TryLoad projectCache
 
-            |> Seq.choose id
-            |> Seq.map (fun p -> dependencyGraph |> getOrAdd p dependencies)
-            |> Set.unionMany
-            |> Set.union (
+                    match found with
+                    | Some prj -> Some(r, prj)
+                    | None ->
+                        reportBrokenDep projectFile.FileName r.Path
+                        None
+                )
+
+                |> Seq.choose id
+                |> Seq.map (fun (r, p) -> r, dependencyGraph |> getOrAdd p dependencies)
+                // NuGet passes no package on through a reference without output, as one to a source
+                // generator, and the build copies nothing from it: its dependencies only give the warnings
+                // of its broken references
+                |> Seq.filter (fun (r, _) -> r.ReferenceOutputAssembly)
+                |> Seq.map snd
+                |> Seq.toList
+
+            let ownPackages =
                 referenceFile.Groups
                 |> Seq.filter (fun g -> g.Key = groupName)
                 |> Seq.collect (fun g -> g.Value.NugetPackages |> List.map (fun p -> (groupName, p.Name)))
                 |> Seq.collect (fun (g, p) -> findDependencies (g, p, projectFile.FileName))
-                |> Seq.collect (fun x -> projectFile.GetTargetProfiles() |> Seq.map (fun p -> x, p))
                 |> Set.ofSeq
-            )
-        | None -> Set.empty
+
+            let isSdkProject = projectFile.GetToolsVersion() >= 15.0
+
+            // The packages that the project passes on to the SDK projects that reference it, which NuGet
+            // restores for their own frameworks: those of its paket.references for an SDK project, and those
+            // that the projects that it references pass on. A project in the old format passes on none of
+            // its own: they reach the output by copy-local, with the assemblies of its framework.
+            let passedOn =
+                let ofReferencedProjects = referencedProjects |> Seq.map snd |> Set.unionMany
+
+                if isSdkProject then
+                    Set.union ownPackages ofReferencedProjects
+                else
+                    ofReferencedProjects
+
+            // The project uses the assemblies of its profiles for the packages that it gets for its own
+            // frameworks: those of its paket.references and, for an SDK project, those that NuGet restores
+            // for it, as the ones of lib/net462 for a net48 project that references a netstandard2.0 one.
+            // The pairs of the referenced projects keep their profiles: they give the versions that those
+            // were compiled against (#1621).
+            let pairs =
+                (if isSdkProject then passedOn else ownPackages)
+                |> Seq.collect (fun package -> targetProfiles |> Seq.map (fun profile -> package, profile))
+                |> Set.ofSeq
+                |> Set.union (referencedProjects |> Seq.map fst |> Set.unionMany)
+
+            pairs, passedOn
+        | None -> Set.empty, Set.empty
 
     let bindingRedirects (projectFile: ProjectFile) =
         let referenceFile = referenceFile projectFile
-        let dependencies = dependencyGraph |> getOrAdd projectFile dependencies
+        let dependencies = dependencyGraph |> getOrAdd projectFile dependencies |> fst
 
         let redirectsFromReference packageName =
             referenceFile
