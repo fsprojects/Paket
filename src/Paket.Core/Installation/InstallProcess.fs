@@ -320,7 +320,7 @@ let private applyBindingRedirects
     (extractedPackages: seq<InstallModel * _>)
     =
 
-    let dependencyGraph = Dictionary<_, Set<_>>()
+    let dependencyGraph = Dictionary<_, Set<_> * Set<_>>()
     let referenceFiles = Dictionary<_, ReferencesFile option>()
 
     let referenceFile (projectFile: ProjectFile) =
@@ -330,6 +330,8 @@ let private applyBindingRedirects
         referenceFiles |> getOrAdd projectFile referenceFile
 
 
+    /// The (package, profile) pairs of the assemblies that the project and the projects that it references
+    /// use, and the packages that the project passes on to the SDK projects that reference it.
     let rec dependencies (projectFile: ProjectFile) =
         let reportBrokenDep (src: string) (target: string) =
             if brokenDeps.Add(src, target) then
@@ -337,33 +339,67 @@ let private applyBindingRedirects
 
         match referenceFile projectFile with
         | Some referenceFile ->
-            projectFile.GetInterProjectDependencies()
-            |> Seq.map (fun r ->
-                let found = getOrAdd r.Path ProjectFile.TryLoad projectCache
+            let targetProfiles = projectFile.GetTargetProfiles()
 
-                match found with
-                | Some prj -> Some prj
-                | None ->
-                    reportBrokenDep projectFile.FileName r.Path
-                    None
-            )
+            let referencedProjects =
+                projectFile.GetInterProjectDependencies()
+                |> Seq.map (fun r ->
+                    let found = getOrAdd r.Path ProjectFile.TryLoad projectCache
 
-            |> Seq.choose id
-            |> Seq.map (fun p -> dependencyGraph |> getOrAdd p dependencies)
-            |> Set.unionMany
-            |> Set.union (
+                    match found with
+                    | Some prj -> Some(r, prj)
+                    | None ->
+                        reportBrokenDep projectFile.FileName r.Path
+                        None
+                )
+
+                |> Seq.choose id
+                |> Seq.map (fun (r, p) -> r, dependencyGraph |> getOrAdd p dependencies)
+                // NuGet passes no package on through a reference without output, as one to a source
+                // generator, and the build copies nothing from it: its dependencies only give the warnings
+                // of its broken references
+                |> Seq.filter (fun (r, _) -> r.ReferenceOutputAssembly)
+                |> Seq.map snd
+                |> Seq.toList
+
+            let ownPackages =
                 referenceFile.Groups
                 |> Seq.filter (fun g -> g.Key = groupName)
                 |> Seq.collect (fun g -> g.Value.NugetPackages |> List.map (fun p -> (groupName, p.Name)))
                 |> Seq.collect (fun (g, p) -> findDependencies (g, p, projectFile.FileName))
-                |> Seq.collect (fun x -> projectFile.GetTargetProfiles() |> Seq.map (fun p -> x, p))
                 |> Set.ofSeq
-            )
-        | None -> Set.empty
+
+            let isSdkProject = projectFile.GetToolsVersion() >= 15.0
+
+            // The packages that the project passes on to the SDK projects that reference it, which NuGet
+            // restores for their own frameworks: those of its paket.references for an SDK project, and those
+            // that the projects that it references pass on. A project in the old format passes on none of
+            // its own: they reach the output by copy-local, with the assemblies of its framework.
+            let passedOn =
+                let ofReferencedProjects = referencedProjects |> Seq.map snd |> Set.unionMany
+
+                if isSdkProject then
+                    Set.union ownPackages ofReferencedProjects
+                else
+                    ofReferencedProjects
+
+            // The project uses the assemblies of its profiles for the packages that it gets for its own
+            // frameworks: those of its paket.references and, for an SDK project, those that NuGet restores
+            // for it, as the ones of lib/net462 for a net48 project that references a netstandard2.0 one.
+            // The pairs of the referenced projects keep their profiles: they give the versions that those
+            // were compiled against (#1621).
+            let pairs =
+                (if isSdkProject then passedOn else ownPackages)
+                |> Seq.collect (fun package -> targetProfiles |> Seq.map (fun profile -> package, profile))
+                |> Set.ofSeq
+                |> Set.union (referencedProjects |> Seq.map fst |> Set.unionMany)
+
+            pairs, passedOn
+        | None -> Set.empty, Set.empty
 
     let bindingRedirects (projectFile: ProjectFile) =
         let referenceFile = referenceFile projectFile
-        let dependencies = dependencyGraph |> getOrAdd projectFile dependencies
+        let dependencies = dependencyGraph |> getOrAdd projectFile dependencies |> fst
 
         let redirectsFromReference packageName =
             referenceFile
@@ -377,7 +413,14 @@ let private applyBindingRedirects
 
         let targetProfiles = projectFile.GetTargetProfiles()
 
-        let assemblies =
+        let createsRedirects redirects =
+            match redirects with
+            | Some BindingRedirectsSettings.On
+            | Some BindingRedirectsSettings.Force -> true
+            | Some BindingRedirectsSettings.Off
+            | None -> false
+
+        let packages =
             extractedPackages
             |> Seq.filter (fun (model, _redirects) ->
                 match model.Kind with
@@ -389,31 +432,44 @@ let private applyBindingRedirects
                  redirectsFromReference model.PackageName
                  |> Option.fold (fun _ x -> Some x) redirects)
             )
-            |> Seq.collect (fun (model, redirects) ->
-                dependencies
-                |> Set.filter (fst >> ((=) model.PackageName))
-                |> Seq.collect (fun (_, profile) ->
-                    model.GetLegacyReferences profile |> Seq.map (fun x -> x, redirects, profile)
+            |> Seq.toList
+
+        // Only the packages with redirects on or force get a redirect, and only into the config file of the
+        // project, or a new one with createNewBindingFiles: the assemblies of the other packages only tell
+        // whether those need one, so that without such a package or such a file, no assembly needs to be read
+        let assemblies =
+            if
+                packages |> List.exists (snd >> createsRedirects)
+                && (createNewBindingFiles || Option.isSome (projectFile.TryFindConfigFile()))
+            then
+                packages
+                |> Seq.collect (fun (model, redirects) ->
+                    dependencies
+                    |> Set.filter (fst >> ((=) model.PackageName))
+                    |> Seq.collect (fun (_, profile) ->
+                        model.GetLegacyReferences profile |> Seq.map (fun x -> x, redirects, profile)
+                    )
                 )
-            )
-            |> Seq.groupBy (fun (p, _, profile) -> profile, FileInfo(p.Path).Name)
-            |> Seq.choose (fun (_, librariesForPackage) ->
-                librariesForPackage
-                |> Seq.choose (fun (library, redirects, profile) ->
-                    try
-                        let assembly = AssemblyMetadata.read library.Path
-                        Some(assembly, assembly.PublicKeyToken, assembly.References, redirects, profile)
-                    with _ ->
-                        None
+                |> Seq.groupBy (fun (p, _, profile) -> profile, FileInfo(p.Path).Name)
+                |> Seq.choose (fun (_, librariesForPackage) ->
+                    librariesForPackage
+                    |> Seq.choose (fun (library, redirects, profile) ->
+                        try
+                            let assembly = AssemblyMetadata.read library.Path
+                            Some(assembly, assembly.PublicKeyToken, assembly.References, redirects, profile)
+                        with _ ->
+                            None
+                    )
+                    |> Seq.sortBy (fun (assembly, _, _, _, _) -> assembly.Version)
+                    |> Seq.toList
+                    |> List.rev
+                    |> function
+                        | head :: _ -> Some head
+                        | _ -> None
                 )
-                |> Seq.sortBy (fun (assembly, _, _, _, _) -> assembly.Version)
-                |> Seq.toList
-                |> List.rev
-                |> function
-                    | head :: _ -> Some head
-                    | _ -> None
-            )
-            |> Seq.cache
+                |> Seq.cache
+            else
+                Seq.empty
 
         let referencesDifferentProfiles assemblyName assemblyVersion profile =
             (targetProfiles |> Seq.exists ((=) profile))
@@ -427,13 +483,7 @@ let private applyBindingRedirects
         |> Seq.choose (fun (assembly, token, refs, redirects, profile) ->
             token |> Option.map (fun token -> (assembly, token, refs, redirects, profile))
         )
-        |> Seq.filter (fun (_, _, _, redirects, _) ->
-            match redirects with
-            | Some BindingRedirectsSettings.On
-            | Some BindingRedirectsSettings.Force -> true
-            | Some BindingRedirectsSettings.Off -> false
-            | _ -> false
-        )
+        |> Seq.filter (fun (_, _, _, redirects, _) -> createsRedirects redirects)
         |> Seq.filter (fun (assembly, _, _, redirects, profile) ->
             redirects = Some BindingRedirectsSettings.Force
             || referencesDifferentProfiles assembly.Name assembly.Version profile
@@ -441,6 +491,13 @@ let private applyBindingRedirects
                |> Seq.collect (fun (_, _, refs, _, _) -> refs)
                |> Seq.filter (fun a -> assembly.Name = a.RefName)
                |> Seq.exists (fun a -> assembly.Version > a.RefVersion)
+        )
+        // the output of the project holds the assembly of one of its own profiles, when there is one,
+        // rather than the assembly of the profile of a referenced project
+        |> Seq.groupBy (fun (assembly, _, _, _, _) -> assembly.Name)
+        |> Seq.map (fun (_, candidates) ->
+            candidates
+            |> Seq.maxBy (fun (assembly, _, _, _, profile) -> Seq.contains profile targetProfiles, assembly.Version)
         )
         |> Seq.map (fun (assembly, token, _, _, _) -> {
             BindingRedirect.AssemblyName = assembly.Name

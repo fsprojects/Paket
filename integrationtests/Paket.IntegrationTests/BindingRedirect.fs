@@ -270,6 +270,94 @@ let ``#1621 generates binding redirect when references project with another targ
     config |> shouldContainText ``NUnit``
     config |> shouldContainText ``NUnit correct version``
 
+/// The version that the binding redirect of the assembly redirects to in the config.
+let private redirectedVersion (config: string) assemblyName =
+    let m =
+        Regex.Match(
+            config,
+            sprintf """name="%s"[^>]*/>\s*<bindingRedirect [^>]*newVersion="([^"]+)""" (Regex.Escape assemblyName)
+        )
+
+    Assert.IsTrue(m.Success, sprintf "no binding redirect for %s in:\n%s" assemblyName config)
+    m.Groups.[1].Value
+
+[<Test>]
+let ``#4299 redirects an SDK project to the assemblies of its framework for a referenced SDK project`` () =
+    let scenario = "i004299-redirects-sdk-project-reference"
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    let newVersion = redirectedVersion (config "App")
+
+    // the assemblies of lib/net462 of the packages, which the net48 project gets from NuGet,
+    // rather than those of lib/netstandard2.0, which the referenced project uses
+    newVersion "System.Collections.Immutable" |> shouldEqual "9.0.0.2"
+    newVersion "System.Runtime.CompilerServices.Unsafe" |> shouldEqual "6.0.3.0"
+    newVersion "System.Memory" |> shouldEqual "4.0.5.0"
+
+    // NuGet passes the packages of Lib on through SdkMid, a netstandard2.0 project
+    redirectedVersion (config "AppViaSdkMid") "System.Collections.Immutable"
+    |> shouldEqual "9.0.0.2"
+
+    // and through OldMid, an old-format project
+    redirectedVersion (config "AppViaOldMid") "System.Collections.Immutable"
+    |> shouldEqual "9.0.0.2"
+
+    // NuGet passes no package on through a reference without output, as the one to Lib as an analyzer
+    config "AppWithAnalyzer" |> shouldNotContainText "<bindingRedirect"
+
+[<Test>]
+let ``#4299 redirects to the assemblies of an old-format project referenced through an SDK project`` () =
+    let scenario = "i004299-redirects-old-project-through-sdk-project"
+    use __ = install scenario |> fst
+
+    let configPath = Path.Combine(scenarioTempPath scenario, "App", "app.config")
+    let config = File.ReadAllText(configPath) |> normalizeLineEndings
+
+    // NuGet doesn't pass on the packages of the old-format project, which targets v4.0: the net48
+    // project gets the assembly of lib/net40 by copy-local, not the one of lib/net45
+    redirectedVersion config "nunit.framework" |> shouldEqual "3.0.5813.39032"
+
+/// The version that the redirect of NUnit in projectB redirects to after an install of the scenario of
+/// #1621 with `redirects` instead of its `redirects: on`, and `projectBReferences` as paket.references
+/// of projectB.
+let private nunitRedirectOfProjectBIn1621 (redirects: string) (projectBReferences: string) =
+    let scenario = "i001621-different-framework"
+    use __ = prepare scenario
+    let root = scenarioTempPath scenario
+    let dependenciesPath = Path.Combine(root, "paket.dependencies")
+
+    let dependencies =
+        File.ReadAllText(dependenciesPath).Replace("redirects: on", redirects)
+
+    dependencies |> shouldContainText redirects
+    File.WriteAllText(dependenciesPath, dependencies)
+    File.WriteAllText(Path.Combine(root, "projectB", "paket.references"), projectBReferences)
+
+    directPaket "install" scenario |> ignore<string>
+
+    let config =
+        File.ReadAllText(Path.Combine(root, "projectB", "app.config"))
+        |> normalizeLineEndings
+
+    redirectedVersion config "nunit.framework"
+
+[<Test>]
+let ``#1621 redirects to the assembly of the framework of the project with redirects force`` () =
+    // the assembly of lib/net45, the framework of projectB, rather than the one of lib/net40, the
+    // framework of projectA, which projectB references
+    nunitRedirectOfProjectBIn1621 "redirects: force" "NUnit"
+    |> shouldEqual "3.0.5813.39031"
+
+[<Test>]
+let ``#1621 redirects with redirects force set only in paket.references`` () =
+    // the group sets no redirects: only the setting of NUnit in projectB/paket.references asks for one
+    nunitRedirectOfProjectBIn1621 "// no redirects for the group" "NUnit redirects: force"
+    |> shouldEqual "3.0.5813.39031"
+
 [<Test>]
 let ``#1783 generates binding redirect when assembly with different version of main group`` () =
     let scenario = "i001783-different-versions"
