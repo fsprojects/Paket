@@ -104,3 +104,33 @@ let ``should return Name based on Include if not set for dependencies in Project
     proj.Value.GetInterProjectDependencies()
     |> List.map (fun p -> p.Name)
     |> shouldEqual [ Some "Paket"; Some "Paket.Core" ]
+
+[<Test>]
+let ``should read ReferenceOutputAssembly from an element or an attribute`` () =
+    let proj =
+        ProjectFile.LoadFromString(
+            "App.csproj",
+            """<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\Lib.csproj" />
+    <ProjectReference Include="..\Generator\Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Tool\Tool.csproj">
+      <ReferenceOutputAssembly>False</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\Optional\Optional.csproj" ReferenceOutputAssembly="$(WithOptional)" />
+    <ProjectReference Include="..\Empty\Empty.csproj">
+      <ReferenceOutputAssembly></ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+</Project>"""
+        )
+
+    proj.GetInterProjectDependencies()
+    |> List.map (fun p -> p.Name, p.ReferenceOutputAssembly)
+    |> shouldEqual [
+        Some "Lib", true
+        Some "Generator", false
+        Some "Tool", false
+        Some "Optional", true
+        Some "Empty", true
+    ]

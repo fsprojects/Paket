@@ -1733,10 +1733,14 @@ module ProjectFile =
                     let incPath = getAttribute "Include" node
                     Option.map getNormalizedPath incPath
 
+                // MSBuild leaves out the output assembly only for false: an empty value or a property
+                // that Paket can't evaluate, as $(WithGenerator), keeps it
                 let referenceOutputAssembly =
-                    match node |> getNode "ReferenceOutputAssembly" with
-                    | Some n -> n.InnerText.ToLower() = "true"
-                    | None -> true
+                    node
+                    |> getNode "ReferenceOutputAssembly"
+                    |> Option.map (fun n -> n.InnerText)
+                    |> Option.orElse (node |> getAttribute "ReferenceOutputAssembly")
+                    |> Option.forall (fun value -> not (String.equalsIgnoreCase (value.Trim()) "false"))
 
                 let makePathNode (path: string) = {
                     Path =
