@@ -1733,10 +1733,20 @@ module ProjectFile =
                     let incPath = getAttribute "Include" node
                     Option.map getNormalizedPath incPath
 
+                // As NuGet, which decides which packages the project gets: it keeps the reference only when the
+                // value, trimmed, is empty or true, ignoring case, so that false, but also no or 0, leaves it out.
+                // MSBuild doesn't trim the value: it leaves out the output assembly for " TRUE ", whose packages
+                // NuGet passes on. A value that Paket can't evaluate, as $(WithGenerator), keeps the reference, as
+                // for an undefined property, which is empty
                 let referenceOutputAssembly =
-                    match node |> getNode "ReferenceOutputAssembly" with
-                    | Some n -> n.InnerText.ToLower() = "true"
-                    | None -> true
+                    node
+                    |> getNode "ReferenceOutputAssembly"
+                    |> Option.map (fun n -> n.InnerText)
+                    |> Option.orElse (node |> getAttribute "ReferenceOutputAssembly")
+                    |> Option.map (fun value -> value.Trim())
+                    |> Option.forall (fun value ->
+                        value = "" || value.Contains "$(" || String.equalsIgnoreCase value "true"
+                    )
 
                 let makePathNode (path: string) = {
                     Path =
