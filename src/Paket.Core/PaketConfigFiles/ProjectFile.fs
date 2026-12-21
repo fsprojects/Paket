@@ -1397,12 +1397,17 @@ module ProjectFile =
             )
             project
 
+    /// The target profiles of a project whose file declares the given ones: those, or net40 when it
+    /// declares none.
+    let targetProfilesOf (declaredProfiles: TargetProfile list) =
+        match declaredProfiles with
+        | [] -> [ TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4) ]
+        | profiles -> profiles
+
     /// The target profiles of the project: the ones that the project file declares, or net40 when
     /// it declares none (see getDeclaredTargetProfiles).
     let getTargetProfiles (project: ProjectFile) =
-        match getDeclaredTargetProfiles project with
-        | [] -> [ TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4) ]
-        | profiles -> profiles
+        targetProfilesOf (getDeclaredTargetProfiles project)
 
     /// The frameworks that a build of an SDK project compiles, from the properties that property
     /// gives: the SDK compiles only TargetFramework when it is set, even next to TargetFrameworks,
@@ -1430,9 +1435,8 @@ module ProjectFile =
     let getBuildTargetProfiles buildConfiguration buildPlatform (project: ProjectFile) =
         let property = getBuildProperty buildConfiguration buildPlatform project
 
-        match getDeclaredTargetProfilesOf property (fun () -> getBuildFrameworks property) project with
-        | [] -> [ TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4) ]
-        | profiles -> profiles
+        getDeclaredTargetProfilesOf property (fun () -> getBuildFrameworks property) project
+        |> targetProfilesOf
 
     let updateReferences
         (completeModel: Map<GroupName * PackageName, _ * InstallModel>)

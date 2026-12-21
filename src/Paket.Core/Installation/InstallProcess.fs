@@ -307,6 +307,17 @@ let inline private getOrAdd (key: 'key) (getValue: 'key -> 'value) (d: Dictionar
 // HashSet to prevent repeating the same "Broken project dependency" warning
 let brokenDeps = HashSet<_>()
 
+/// Whether the profile is one of the classic .NET Framework, the only one whose config file binding redirects
+/// apply to: net5.0 and later is modelled as DotNetFramework V5+ but is not .NET Framework, and .NET Core/.NET 5+
+/// and netstandard-only projects use assembly unification via deps.json instead.
+let private isNetFrameworkProfile (profile: TargetProfile) =
+    profile.Frameworks
+    |> List.exists (
+        function
+        | FrameworkIdentifier.DotNetFramework v -> v.IsLegacyVersion
+        | _ -> false
+    )
+
 /// Applies binding redirects for all strong-named references to all app. and web.config files.
 let private applyBindingRedirects
     isFirstGroup
@@ -498,28 +509,15 @@ let private applyBindingRedirects
 /// should be emitted for a project that targets the given profiles and has the given
 /// resolved binding-redirect settings for its FSharp.Core reference.
 /// Binding redirects (and the App.config files they live in) are only relevant for
-/// projects that target the classic .NET Framework (net5.0 and later is modelled as
-/// DotNetFramework V5+ but is not .NET Framework) - .NET Core/.NET 5+ and
-/// netstandard-only projects use assembly unification via deps.json instead, so the
-/// warning would be noise there.
+/// projects that target the classic .NET Framework (see isNetFrameworkProfile), so the
+/// warning would be noise for the others.
 /// The profiles are the ones that the project file declares: without any, as when the
 /// framework comes from Directory.Build.props, Paket can't tell and doesn't warn.
 let shouldWarnAboutFSharpCoreRedirects
     (targetProfiles: TargetProfile list)
     (createBindingRedirects: BindingRedirectsSettings option)
     =
-    let targetsDotNetFramework =
-        targetProfiles
-        |> List.exists (fun profile ->
-            profile.Frameworks
-            |> List.exists (
-                function
-                | FrameworkIdentifier.DotNetFramework v -> v.IsLegacyVersion
-                | _ -> false
-            )
-        )
-
-    targetsDotNetFramework
+    targetProfiles |> List.exists isNetFrameworkProfile
     && createBindingRedirects <> Some BindingRedirectsSettings.Force
 
 let installForDotnetSDK root (project: ProjectFile) =
