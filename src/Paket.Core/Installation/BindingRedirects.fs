@@ -192,7 +192,8 @@ let findAllReferencesFiles root =
     ProjectFile.FindAllProjects root |> Array.choose findRefFile
 
 
-/// Applies a set of binding redirects to all .config files in a specific folder.
+/// Applies a set of binding redirects to all .config files in a specific folder. bindingRedirects gets the project
+/// and whether its redirects can be written: into its config file, or into a new one with createNewBindingFiles.
 let applyBindingRedirectsToFolder
     isFirstGroup
     createNewBindingFiles
@@ -201,11 +202,16 @@ let applyBindingRedirectsToFolder
     allKnownLibNames
     bindingRedirects
     =
-    let applyBindingRedirects projectFile =
-        let bindingRedirects = bindingRedirects projectFile |> Seq.toList
+    let applyBindingRedirects (projectFile: ProjectFile) =
+        let configFile = projectFile.TryFindConfigFile()
+
+        let bindingRedirects =
+            bindingRedirects projectFile (createNewBindingFiles || Option.isSome configFile)
+            |> Seq.toList
+
         let path = Path.GetDirectoryName projectFile.FileName
 
-        match projectFile.TryFindConfigFile() with
+        match configFile with
         | Some c -> Some c.FullName
         | None ->
             match createNewBindingFiles, List.isEmpty bindingRedirects with

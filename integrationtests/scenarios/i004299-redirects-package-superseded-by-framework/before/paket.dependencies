@@ -1,0 +1,6 @@
+source https://api.nuget.org/v3/index.json
+framework: net48, netstandard2.0
+redirects: force
+storage: none
+
+nuget System.Text.RegularExpressions 4.3.0

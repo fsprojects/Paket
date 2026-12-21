@@ -407,7 +407,7 @@ let private projectAfterApplyingRedirects (project: string) (redirects: BindingR
         System.IO.File.WriteAllText(System.IO.Path.Combine(root, "paket.references"), "Assembly\n")
         System.IO.File.WriteAllText(System.IO.Path.Combine(root, "app.config"), emptyConfig)
 
-        applyBindingRedirectsToFolder true false false root [ "Assembly" ] (fun _ -> redirects)
+        applyBindingRedirectsToFolder true false false root [ "Assembly" ] (fun _ _ -> redirects)
 
         System.IO.File.ReadAllText projectFile
     )

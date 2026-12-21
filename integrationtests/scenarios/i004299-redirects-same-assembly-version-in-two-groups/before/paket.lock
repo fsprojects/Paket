@@ -1,0 +1,14 @@
+REDIRECTS: ON
+STORAGE: NONE
+NUGET
+  remote: https://api.nuget.org/v3/index.json
+    Newtonsoft.Json (13.0.1)
+    Newtonsoft.Json.Bson (1.0.2)
+      Newtonsoft.Json (>= 12.0.1)
+
+GROUP Test
+REDIRECTS: ON
+STORAGE: NONE
+NUGET
+  remote: https://api.nuget.org/v3/index.json
+    Newtonsoft.Json (13.0.3)

@@ -1,0 +1,2 @@
+group Strict
+System.Memory copy_local: true

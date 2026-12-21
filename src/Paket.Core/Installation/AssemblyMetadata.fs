@@ -16,6 +16,9 @@ type AssemblyMetadata = {
     References: ReferencedAssembly list
     /// The assembly attributes with their first constructor argument, by type name without namespace
     Attributes: (string * string) list
+    /// Whether the assembly forwards types and defines no public one, as the one of a package that forwards its
+    /// types to .NET Framework
+    IsFacade: bool
 }
 
 let rec private typeName (t: TypeReference) =
@@ -75,6 +78,10 @@ let private readFile attributeNames (fileName: string) =
                 }
         ]
         Attributes = attributes attributeNames assembly
+        // the types are read only for an assembly that forwards some
+        IsFacade =
+            assembly.MainModule.HasExportedTypes
+            && assembly.MainModule.Types |> Seq.forall (fun t -> not t.IsPublic)
     }
 
 /// Reads the name, version, public key token and references of an assembly

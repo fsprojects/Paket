@@ -104,3 +104,45 @@ let ``should return Name based on Include if not set for dependencies in Project
     proj.Value.GetInterProjectDependencies()
     |> List.map (fun p -> p.Name)
     |> shouldEqual [ Some "Paket"; Some "Paket.Core" ]
+
+[<Test>]
+let ``should read ReferenceOutputAssembly from an element or an attribute`` () =
+    let proj =
+        ProjectFile.LoadFromString(
+            "App.csproj",
+            """<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\Lib.csproj" />
+    <ProjectReference Include="..\Generator\Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Tool\Tool.csproj">
+      <ReferenceOutputAssembly>False</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\Optional\Optional.csproj" ReferenceOutputAssembly="$(WithOptional)" />
+    <ProjectReference Include="..\Empty\Empty.csproj">
+      <ReferenceOutputAssembly></ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\Upper\Upper.csproj" ReferenceOutputAssembly=" TRUE " />
+    <ProjectReference Include="..\No\No.csproj" ReferenceOutputAssembly="no" />
+    <ProjectReference Include="..\Zero\Zero.csproj">
+      <ReferenceOutputAssembly>0</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\Yes\Yes.csproj" ReferenceOutputAssembly="yes" />
+  </ItemGroup>
+</Project>"""
+        )
+
+    // NuGet keeps the reference only for true or an empty value, trimmed and ignoring case, as " TRUE ", whose output
+    // assembly MSBuild leaves out, as it doesn't trim the value
+    proj.GetInterProjectDependencies()
+    |> List.map (fun p -> p.Name, p.ReferenceOutputAssembly)
+    |> shouldEqual [
+        Some "Lib", true
+        Some "Generator", false
+        Some "Tool", false
+        Some "Optional", true
+        Some "Empty", true
+        Some "Upper", true
+        Some "No", false
+        Some "Zero", false
+        Some "Yes", false
+    ]

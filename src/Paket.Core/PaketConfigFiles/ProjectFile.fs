@@ -1397,12 +1397,17 @@ module ProjectFile =
             )
             project
 
+    /// The target profiles of a project whose file declares the given ones: those, or net40 when it
+    /// declares none.
+    let targetProfilesOf (declaredProfiles: TargetProfile list) =
+        match declaredProfiles with
+        | [] -> [ TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4) ]
+        | profiles -> profiles
+
     /// The target profiles of the project: the ones that the project file declares, or net40 when
     /// it declares none (see getDeclaredTargetProfiles).
     let getTargetProfiles (project: ProjectFile) =
-        match getDeclaredTargetProfiles project with
-        | [] -> [ TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4) ]
-        | profiles -> profiles
+        targetProfilesOf (getDeclaredTargetProfiles project)
 
     /// The frameworks that a build of an SDK project compiles, from the properties that property
     /// gives: the SDK compiles only TargetFramework when it is set, even next to TargetFrameworks,
@@ -1430,9 +1435,8 @@ module ProjectFile =
     let getBuildTargetProfiles buildConfiguration buildPlatform (project: ProjectFile) =
         let property = getBuildProperty buildConfiguration buildPlatform project
 
-        match getDeclaredTargetProfilesOf property (fun () -> getBuildFrameworks property) project with
-        | [] -> [ TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4) ]
-        | profiles -> profiles
+        getDeclaredTargetProfilesOf property (fun () -> getBuildFrameworks property) project
+        |> targetProfilesOf
 
     let updateReferences
         (completeModel: Map<GroupName * PackageName, _ * InstallModel>)
@@ -1733,10 +1737,20 @@ module ProjectFile =
                     let incPath = getAttribute "Include" node
                     Option.map getNormalizedPath incPath
 
+                // As NuGet, which decides which packages the project gets: it keeps the reference only when the
+                // value, trimmed, is empty or true, ignoring case, so that false, but also no or 0, leaves it out.
+                // MSBuild doesn't trim the value: it leaves out the output assembly for " TRUE ", whose packages
+                // NuGet passes on. A value that Paket can't evaluate, as $(WithGenerator), keeps the reference, as
+                // for an undefined property, which is empty
                 let referenceOutputAssembly =
-                    match node |> getNode "ReferenceOutputAssembly" with
-                    | Some n -> n.InnerText.ToLower() = "true"
-                    | None -> true
+                    node
+                    |> getNode "ReferenceOutputAssembly"
+                    |> Option.map (fun n -> n.InnerText)
+                    |> Option.orElse (node |> getAttribute "ReferenceOutputAssembly")
+                    |> Option.map (fun value -> value.Trim())
+                    |> Option.forall (fun value ->
+                        value = "" || value.Contains "$(" || String.equalsIgnoreCase value "true"
+                    )
 
                 let makePathNode (path: string) = {
                     Path =

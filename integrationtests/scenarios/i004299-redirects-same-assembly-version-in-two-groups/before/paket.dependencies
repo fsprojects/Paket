@@ -1,0 +1,13 @@
+source https://api.nuget.org/v3/index.json
+redirects: on
+storage: none
+
+nuget Newtonsoft.Json 13.0.1
+nuget Newtonsoft.Json.Bson 1.0.2
+
+group Test
+source https://api.nuget.org/v3/index.json
+redirects: on
+storage: none
+
+nuget Newtonsoft.Json 13.0.3
