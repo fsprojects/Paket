@@ -317,10 +317,11 @@ let private applyBindingRedirects
     findDependencies
     allKnownLibNames
     (projectCache: Dictionary<string, ProjectFile option>)
+    (assemblyCache: Dictionary<string, AssemblyMetadata.AssemblyMetadata option>)
+    (graphCache: Dictionary<string * GroupName, Set<PackageName * TargetProfile>>)
     (extractedPackages: seq<InstallModel * _>)
     =
 
-    let dependencyGraph = Dictionary<_, Set<_>>()
     let referenceFiles = Dictionary<_, ReferencesFile option>()
 
     let referenceFile (projectFile: ProjectFile) =
@@ -329,8 +330,13 @@ let private applyBindingRedirects
 
         referenceFiles |> getOrAdd projectFile referenceFile
 
+    /// The (package, profile) pairs of the assemblies that the project and the projects that it references use in the
+    /// pass of the group, computed once per project and group for the install (see graphCache).
+    let rec graph (projectFile: ProjectFile) =
+        graphCache
+        |> getOrAdd (projectFile.FileName, groupName) (fun _ -> dependencies projectFile)
 
-    let rec dependencies (projectFile: ProjectFile) =
+    and dependencies (projectFile: ProjectFile) =
         let reportBrokenDep (src: string) (target: string) =
             if brokenDeps.Add(src, target) then
                 traceWarnfn "Broken project dependency: '%s' -> '%s'" src target
@@ -349,7 +355,7 @@ let private applyBindingRedirects
             )
 
             |> Seq.choose id
-            |> Seq.map (fun p -> dependencyGraph |> getOrAdd p dependencies)
+            |> Seq.map graph
             |> Set.unionMany
             |> Set.union (
                 referenceFile.Groups
@@ -361,9 +367,10 @@ let private applyBindingRedirects
             )
         | None -> Set.empty
 
-    let bindingRedirects (projectFile: ProjectFile) =
+    let bindingRedirects (projectFile: ProjectFile) canWriteRedirects =
         let referenceFile = referenceFile projectFile
-        let dependencies = dependencyGraph |> getOrAdd projectFile dependencies
+
+        let pairs = graph projectFile
 
         let redirectsFromReference packageName =
             referenceFile
@@ -377,7 +384,14 @@ let private applyBindingRedirects
 
         let targetProfiles = projectFile.GetTargetProfiles()
 
-        let assemblies =
+        let createsRedirects redirects =
+            match redirects with
+            | Some BindingRedirectsSettings.On
+            | Some BindingRedirectsSettings.Force -> true
+            | Some BindingRedirectsSettings.Off
+            | None -> false
+
+        let packages =
             extractedPackages
             |> Seq.filter (fun (model, _redirects) ->
                 match model.Kind with
@@ -389,31 +403,59 @@ let private applyBindingRedirects
                  redirectsFromReference model.PackageName
                  |> Option.fold (fun _ x -> Some x) redirects)
             )
-            |> Seq.collect (fun (model, redirects) ->
-                dependencies
-                |> Set.filter (fst >> ((=) model.PackageName))
-                |> Seq.collect (fun (_, profile) ->
-                    model.GetLegacyReferences profile |> Seq.map (fun x -> x, redirects, profile)
-                )
-            )
-            |> Seq.groupBy (fun (p, _, profile) -> profile, FileInfo(p.Path).Name)
-            |> Seq.choose (fun (_, librariesForPackage) ->
-                librariesForPackage
-                |> Seq.choose (fun (library, redirects, profile) ->
+            |> Seq.toList
+
+        // Only the packages of the project with redirects on or force get a redirect, and only into the config
+        // file of the project, or a new one with createNewBindingFiles: the assemblies of the other packages
+        // only tell whether those need one, so that without such a package or such a file, no assembly needs
+        // to be read
+        let packageNames = pairs |> Seq.map fst |> Set.ofSeq
+
+        let createsRedirectsForProject (model: InstallModel, redirects) =
+            createsRedirects redirects && packageNames.Contains model.PackageName
+
+        // an assembly is read once per install (see assemblyCache), as the projects and their profiles often use
+        // the same one, as the one of lib/net462 for net462, net472 and net48
+        let readAssembly path =
+            assemblyCache
+            |> getOrAdd
+                path
+                (fun path ->
                     try
-                        let assembly = AssemblyMetadata.read library.Path
-                        Some(assembly, assembly.PublicKeyToken, assembly.References, redirects, profile)
+                        Some(AssemblyMetadata.read path)
                     with _ ->
                         None
                 )
-                |> Seq.sortBy (fun (assembly, _, _, _, _) -> assembly.Version)
-                |> Seq.toList
-                |> List.rev
-                |> function
-                    | head :: _ -> Some head
-                    | _ -> None
-            )
-            |> Seq.cache
+
+        let assemblies =
+            if canWriteRedirects && packages |> List.exists createsRedirectsForProject then
+                packages
+                |> Seq.collect (fun (model, redirects) ->
+                    pairs
+                    |> Set.filter (fst >> ((=) model.PackageName))
+                    |> Seq.collect (fun (_, profile) ->
+                        model.GetLegacyReferences profile |> Seq.map (fun x -> x, redirects, profile)
+                    )
+                )
+                |> Seq.groupBy (fun (p, _, profile) -> profile, FileInfo(p.Path).Name)
+                |> Seq.choose (fun (_, librariesForPackage) ->
+                    librariesForPackage
+                    |> Seq.choose (fun (library, redirects, profile) ->
+                        readAssembly library.Path
+                        |> Option.map (fun assembly ->
+                            assembly, assembly.PublicKeyToken, assembly.References, redirects, profile
+                        )
+                    )
+                    |> Seq.sortBy (fun (assembly, _, _, _, _) -> assembly.Version)
+                    |> Seq.toList
+                    |> List.rev
+                    |> function
+                        | head :: _ -> Some head
+                        | _ -> None
+                )
+                |> Seq.cache
+            else
+                Seq.empty
 
         let referencesDifferentProfiles assemblyName assemblyVersion profile =
             (targetProfiles |> Seq.exists ((=) profile))
@@ -427,13 +469,7 @@ let private applyBindingRedirects
         |> Seq.choose (fun (assembly, token, refs, redirects, profile) ->
             token |> Option.map (fun token -> (assembly, token, refs, redirects, profile))
         )
-        |> Seq.filter (fun (_, _, _, redirects, _) ->
-            match redirects with
-            | Some BindingRedirectsSettings.On
-            | Some BindingRedirectsSettings.Force -> true
-            | Some BindingRedirectsSettings.Off -> false
-            | _ -> false
-        )
+        |> Seq.filter (fun (_, _, _, redirects, _) -> createsRedirects redirects)
         |> Seq.filter (fun (assembly, _, _, redirects, profile) ->
             redirects = Some BindingRedirectsSettings.Force
             || referencesDifferentProfiles assembly.Name assembly.Version profile
@@ -545,6 +581,16 @@ let InstallIntoProjects
 
     let lookup = lockFile.GetDependencyLookupTable()
     let projectCache = Dictionary<string, ProjectFile option>()
+
+    // the assemblies that the binding redirects read, by path, or None when they can't be read: the files of the
+    // packages don't change during the install
+    let assemblyCache = Dictionary<string, AssemblyMetadata.AssemblyMetadata option>()
+
+    // the pairs of the assemblies that each project and the projects that it references use, for the pass of each
+    // group: the binding redirects of every project that references it read them, and they depend only on the group,
+    // the lock file, and the project references, frameworks and paket.references of the projects, which the install
+    // doesn't change
+    let graphCache = Dictionary<string * GroupName, Set<PackageName * TargetProfile>>()
 
     let prefix = dependenciesFile.Directory.Length + 1
     let norm (s: string) = (s.Substring prefix).Replace('\\', '/')
@@ -862,6 +908,8 @@ let InstallIntoProjects
                     lockFile.GetAllDependenciesOf
                     allKnownLibNames
                     projectCache
+                    assemblyCache
+                    graphCache
 
                 first <- false
 
