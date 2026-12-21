@@ -325,11 +325,17 @@ let private applyBindingRedirects
     cleanBindingRedirects
     root
     groupName
-    findDependencies
+    (lockFile: LockFile)
     allKnownLibNames
     (projectCache: Dictionary<string, ProjectFile option>)
     (assemblyCache: Dictionary<string, AssemblyMetadata.AssemblyMetadata option>)
-    (graphCache: Dictionary<string * GroupName, Set<PackageName * TargetProfile>>)
+    (hasAssemblyCache: Dictionary<GroupName * PackageName * TargetProfile, bool>)
+    (graphCache:
+        Dictionary<
+            string * GroupName,
+            Set<PackageName * TargetProfile> * Lazy<Set<PackageName>> * Set<PackageName * TargetProfile>
+         >)
+    (installModelOf: GroupName * PackageName -> InstallModel option)
     (extractedPackages: seq<InstallModel * _>)
     =
 
@@ -341,8 +347,23 @@ let private applyBindingRedirects
 
         referenceFiles |> getOrAdd projectFile referenceFile
 
+    /// Whether the package has an assembly for the profile in the group, computed once per install (see
+    /// hasAssemblyCache).
+    let hasAssembly (package, profile) =
+        hasAssemblyCache
+        |> getOrAdd
+            (groupName, package, profile)
+            (fun _ ->
+                installModelOf (groupName, package)
+                |> Option.exists (fun model -> not (Seq.isEmpty (model.GetLegacyReferences profile)))
+            )
+
     /// The (package, profile) pairs of the assemblies that the project and the projects that it references use in the
-    /// pass of the group, computed once per project and group for the install (see graphCache).
+    /// pass of the group, as Paket 12.0.2 gave them, the packages that the project passes on to the SDK projects that
+    /// reference it, and the pairs that the project adds to the first ones: those of the packages passed on to it, and
+    /// those that the projects that it references add. They are computed once per project and group for the install
+    /// (see graphCache); the packages passed on, only when an SDK project for .NET Framework that references the project
+    /// needs them.
     let rec graph (projectFile: ProjectFile) =
         graphCache
         |> getOrAdd (projectFile.FileName, groupName) (fun _ -> dependencies projectFile)
@@ -354,34 +375,121 @@ let private applyBindingRedirects
 
         match referenceFile projectFile with
         | Some referenceFile ->
-            projectFile.GetInterProjectDependencies()
-            |> Seq.map (fun r ->
-                let found = getOrAdd r.Path ProjectFile.TryLoad projectCache
+            let declaredProfiles = projectFile.GetDeclaredTargetProfiles()
+            let targetProfiles = ProjectFile.targetProfilesOf declaredProfiles
 
-                match found with
-                | Some prj -> Some prj
-                | None ->
-                    reportBrokenDep projectFile.FileName r.Path
-                    None
-            )
+            let isSdkProject = projectFile.GetToolsVersion() >= 15.0
 
-            |> Seq.choose id
-            |> Seq.map graph
-            |> Set.unionMany
-            |> Set.union (
-                referenceFile.Groups
-                |> Seq.filter (fun g -> g.Key = groupName)
-                |> Seq.collect (fun g -> g.Value.NugetPackages |> List.map (fun p -> (groupName, p.Name)))
-                |> Seq.collect (fun (g, p) -> findDependencies (g, p, projectFile.FileName))
-                |> Seq.collect (fun x -> projectFile.GetTargetProfiles() |> Seq.map (fun p -> x, p))
+            // the projects that the project references, with whether the reference has an output (see
+            // ReferenceOutputAssembly)
+            let referencedProjects =
+                projectFile.GetInterProjectDependencies()
+                |> Seq.choose (fun r ->
+                    match getOrAdd r.Path ProjectFile.TryLoad projectCache with
+                    | Some prj -> Some(r.ReferenceOutputAssembly, graph prj)
+                    | None ->
+                        reportBrokenDep projectFile.FileName r.Path
+                        None
+                )
+                |> Seq.toList
+
+            // NuGet passes no package on through a reference without output, as one to a source generator: its
+            // dependencies only give the warnings of its broken references. The build may still copy the output:
+            // MSBuild compares the value with true as a boolean, and also takes yes, on or !false, for which NuGet
+            // leaves out the project and its packages. The packages passed on and the pairs added follow NuGet, which
+            // gives the project its packages, but the project keeps the pairs of such a reference, as with Paket
+            // 12.0.1, for the redirects only
+            let withOutput = referencedProjects |> List.filter fst |> List.map snd
+
+            // the dependency closure of the packages of paket.references, first, as it reports a package missing
+            // from the lock file
+            let ownPackages =
+                match referenceFile.Groups |> Map.tryFind groupName with
+                | Some group ->
+                    group.NugetPackages
+                    |> Seq.collect (fun package ->
+                        lockFile.GetAllDependenciesOf(groupName, package.Name, projectFile.FileName)
+                    )
+                    |> Set.ofSeq
+                | None -> Set.empty
+
+            let ofReferencedProjects =
+                lazy
+                    (withOutput
+                     |> Seq.map (fun (_, passedOn, _) -> passedOn.Force())
+                     |> Set.unionMany)
+
+            // The packages that the project passes on to the SDK projects that reference it, which NuGet
+            // restores for their own frameworks: for an SDK project, those that NuGet passes on from what its
+            // restore writes (see RestoreProcess.passedOnPackages), and those that the projects that it
+            // references pass on. A project in the old format passes on none of its own: they reach the output
+            // by copy-local, with the assemblies of its framework.
+            // Of its own, only those that have an assembly for one of the frameworks that its project file declares
+            // count, so that the pairs of the projects that reference it only change the version of an assembly that
+            // its own pairs give, and add none: System.Net.Http has only reference assemblies and those of runtimes
+            // for netstandard, and NuGet gives a net48 project that references a netstandard2.0 one the assembly of
+            // lib/net46, which its build leaves out for the higher one of .NET Framework. Without a declared
+            // framework, as for one that comes from Directory.Build.props, Paket doesn't know the one of the project:
+            // it takes net40, which it assumes for its pairs, and netstandard2.0, as for a library that projects for
+            // .NET Framework reference.
+            let passedOn =
+                lazy
+                    (if isSdkProject then
+                         let profiles =
+                             match declaredProfiles with
+                             | [] ->
+                                 TargetProfile.SinglePlatform(DotNetStandard DotNetStandardVersion.V2_0)
+                                 :: targetProfiles
+                             | profiles -> profiles
+
+                         RestoreProcess.passedOnPackages lockFile groupName referenceFile declaredProfiles
+                         |> Set.filter (fun package ->
+                             profiles |> List.exists (fun profile -> hasAssembly (package, profile))
+                         )
+                         |> Set.union (ofReferencedProjects.Force())
+                     else
+                         ofReferencedProjects.Force())
+
+            let pairsOf profiles packages =
+                packages
+                |> Seq.collect (fun package -> profiles |> Seq.map (fun profile -> package, profile))
                 |> Set.ofSeq
-            )
-        | None -> Set.empty
+
+            // The pairs of the referenced projects keep their profiles: they give the versions that those were
+            // compiled against (#1621).
+            let pairs =
+                Set.unionMany [
+                    pairsOf targetProfiles ownPackages
+                    yield! referencedProjects |> Seq.map (fun (_, (pairs, _, _)) -> pairs)
+                ]
+
+            // The project also uses the assemblies of its profiles for the packages that NuGet restores for its
+            // own frameworks from the projects that it references, as the ones of lib/net462 for a net48 project that
+            // references a netstandard2.0 one, but Paket 12.0.1 didn't give it those pairs (see bindingRedirects).
+            // For these packages, the project file must declare the profiles: without one, as for a framework that
+            // comes from Directory.Build.props, GetTargetProfiles assumes net40, whose assemblies NuGet doesn't give
+            // to the project. And only those of .NET Framework, the only ones whose config file the redirects apply
+            // to: a net8.0 project with an app.config gets no pair of its own profile for these packages, only the
+            // redirects that the pairs of the referenced projects give, as with Paket 12.0.1, and Paket reads no
+            // assembly of lib/net8.0 for a net48;net8.0 one. The projects that reference the project get these
+            // pairs too, unless they have them from elsewhere.
+            let addedPairs =
+                let netFrameworkProfiles = declaredProfiles |> List.filter isNetFrameworkProfile
+
+                Set.unionMany [
+                    if isSdkProject && not netFrameworkProfiles.IsEmpty then
+                        ofReferencedProjects.Force() |> pairsOf netFrameworkProfiles
+                    yield! withOutput |> Seq.map (fun (_, _, addedPairs) -> addedPairs)
+                ]
+                |> Set.filter (pairs.Contains >> not)
+
+            pairs, passedOn, addedPairs
+        | None -> Set.empty, lazy Set.empty, Set.empty
 
     let bindingRedirects (projectFile: ProjectFile) canWriteRedirects =
         let referenceFile = referenceFile projectFile
 
-        let pairs = graph projectFile
+        let pairs, _, addedPairs = graph projectFile
 
         let redirectsFromReference packageName =
             referenceFile
@@ -393,7 +501,8 @@ let private applyBindingRedirects
                 |> Option.bind (fun p -> p.Settings.CreateBindingRedirects)
             )
 
-        let targetProfiles = projectFile.GetTargetProfiles()
+        let declaredProfiles = projectFile.GetDeclaredTargetProfiles()
+        let targetProfiles = ProjectFile.targetProfilesOf declaredProfiles
 
         let createsRedirects redirects =
             match redirects with
@@ -420,10 +529,14 @@ let private applyBindingRedirects
         // file of the project, or a new one with createNewBindingFiles: the assemblies of the other packages
         // only tell whether those need one, so that without such a package or such a file, no assembly needs
         // to be read
-        let packageNames = pairs |> Seq.map fst |> Set.ofSeq
+        let packageNames = Seq.append pairs addedPairs |> Seq.map fst |> Set.ofSeq
 
         let createsRedirectsForProject (model: InstallModel, redirects) =
             createsRedirects redirects && packageNames.Contains model.PackageName
+
+        // the pairs that Paket 12.0.2 gives the project and those that it adds (see dependencies), computed only when
+        // an assembly is read
+        let usedPairs = lazy (Set.union pairs addedPairs)
 
         // an assembly is read once per install (see assemblyCache), as the projects and their profiles often use
         // the same one, as the one of lib/net462 for net462, net472 and net48
@@ -442,22 +555,25 @@ let private applyBindingRedirects
             if canWriteRedirects && packages |> List.exists createsRedirectsForProject then
                 packages
                 |> Seq.collect (fun (model, redirects) ->
-                    pairs
+                    usedPairs.Force()
                     |> Set.filter (fst >> ((=) model.PackageName))
                     |> Seq.collect (fun (_, profile) ->
-                        model.GetLegacyReferences profile |> Seq.map (fun x -> x, redirects, profile)
+                        let isAdded = addedPairs.Contains(model.PackageName, profile)
+
+                        model.GetLegacyReferences profile
+                        |> Seq.map (fun x -> x, redirects, profile, isAdded)
                     )
                 )
-                |> Seq.groupBy (fun (p, _, profile) -> profile, FileInfo(p.Path).Name)
+                |> Seq.groupBy (fun (p, _, profile, _) -> profile, FileInfo(p.Path).Name)
                 |> Seq.choose (fun (_, librariesForPackage) ->
                     librariesForPackage
-                    |> Seq.choose (fun (library, redirects, profile) ->
+                    |> Seq.choose (fun (library, redirects, profile, isAdded) ->
                         readAssembly library.Path
                         |> Option.map (fun assembly ->
-                            assembly, assembly.PublicKeyToken, assembly.References, redirects, profile
+                            assembly, assembly.PublicKeyToken, assembly.References, redirects, profile, isAdded
                         )
                     )
-                    |> Seq.sortBy (fun (assembly, _, _, _, _) -> assembly.Version)
+                    |> Seq.sortBy (fun (assembly, _, _, _, _, _) -> assembly.Version)
                     |> Seq.toList
                     |> List.rev
                     |> function
@@ -471,13 +587,13 @@ let private applyBindingRedirects
         let referencesDifferentProfiles assemblyName assemblyVersion profile =
             (targetProfiles |> Seq.exists ((=) profile))
             && assemblies
-               |> Seq.filter (fun (_, _, _, _, p) -> p <> profile)
-               |> Seq.map (fun (a, _, _, _, _) -> a)
+               |> Seq.filter (fun (_, _, _, _, p, _) -> p <> profile)
+               |> Seq.map (fun (a, _, _, _, _, _) -> a)
                |> Seq.filter (fun a -> a.Name = assemblyName)
                |> Seq.exists (fun a -> a.Version <> assemblyVersion)
 
         assemblies
-        |> Seq.choose (fun (assembly, token, refs, redirects, profile) ->
+        |> Seq.choose (fun (assembly, token, refs, redirects, profile, _) ->
             token |> Option.map (fun token -> (assembly, token, refs, redirects, profile))
         )
         |> Seq.filter (fun (_, _, _, redirects, _) -> createsRedirects redirects)
@@ -485,9 +601,31 @@ let private applyBindingRedirects
             redirects = Some BindingRedirectsSettings.Force
             || referencesDifferentProfiles assembly.Name assembly.Version profile
             || assemblies
-               |> Seq.collect (fun (_, _, refs, _, _) -> refs)
+               // An assembly that the project gets only from the added pairs (see dependencies), of the packages
+               // passed on to it, asks for a redirect only of the assembly of a .NET Framework profile that the project
+               // declares: the one of another profile, as the one of the profile of a referenced project, may not be
+               // the one that the project gets. lib/net45 of System.Runtime.InteropServices.RuntimeInformation 4.3.0,
+               // which a net48 project gets from a netstandard2.0 one, references 4.0.0.0 of System.Threading, whose
+               // package has 4.0.12.0 in lib/netstandard1.3 but no assembly for net48, which has 4.0.11.0: Paket
+               // 12.0.1, which didn't pair the package with net48, wrote no redirect for it
+               |> Seq.filter (fun (_, _, _, _, _, isAdded) ->
+                   not isAdded
+                   || Seq.contains profile declaredProfiles && isNetFrameworkProfile profile
+               )
+               |> Seq.collect (fun (_, _, refs, _, _, _) -> refs)
                |> Seq.filter (fun a -> assembly.Name = a.RefName)
                |> Seq.exists (fun a -> assembly.Version > a.RefVersion)
+        )
+        // the output of the project that uses the config file holds the assembly of its own .NET Framework
+        // profile, when there is one, rather than the one of the profile of a referenced project or of another
+        // framework of the project, as net8.0 next to net48. Without a declared profile, Paket doesn't know the
+        // framework of the project, and takes the highest version.
+        |> Seq.groupBy (fun (assembly, _, _, _, _) -> assembly.Name)
+        |> Seq.map (fun (_, candidates) ->
+            candidates
+            |> Seq.maxBy (fun (assembly, _, _, _, profile) ->
+                Seq.contains profile declaredProfiles && isNetFrameworkProfile profile, assembly.Version
+            )
         )
         |> Seq.map (fun (assembly, token, _, _, _) -> {
             BindingRedirect.AssemblyName = assembly.Name
@@ -584,11 +722,19 @@ let InstallIntoProjects
     // packages don't change during the install
     let assemblyCache = Dictionary<string, AssemblyMetadata.AssemblyMetadata option>()
 
-    // the pairs of the assemblies that each project and the projects that it references use, for the pass of each
-    // group: the binding redirects of every project that references it read them, and they depend only on the group,
-    // the lock file, and the project references, frameworks and paket.references of the projects, which the install
-    // doesn't change
-    let graphCache = Dictionary<string * GroupName, Set<PackageName * TargetProfile>>()
+    // whether each package has an assembly for each profile in each group, for the packages that the SDK projects pass
+    // on: the packages don't change during the install
+    let hasAssemblyCache = Dictionary<GroupName * PackageName * TargetProfile, bool>()
+
+    // the pairs of the assemblies that each project and the projects that it references use, the packages that it
+    // passes on, and the pairs that it adds to those of Paket 12.0.2, for the pass of each group: the binding redirects
+    // of every project that references it read them, and they depend only on the group, the lock file, and the project
+    // references, frameworks and paket.references of the projects, which the install doesn't change
+    let graphCache =
+        Dictionary<
+            string * GroupName,
+            Set<PackageName * TargetProfile> * Lazy<Set<PackageName>> * Set<PackageName * TargetProfile>
+         >()
 
     let prefix = dependenciesFile.Directory.Length + 1
     let norm (s: string) = (s.Substring prefix).Replace('\\', '/')
@@ -903,11 +1049,13 @@ let InstallIntoProjects
                     options.CleanBindingRedirects
                     (FileInfo project.FileName).Directory.FullName
                     g.Key
-                    lockFile.GetAllDependenciesOf
+                    lockFile
                     allKnownLibNames
                     projectCache
                     assemblyCache
+                    hasAssemblyCache
                     graphCache
+                    (fun key -> model |> Map.tryFind key |> Option.map snd)
 
                 first <- false
 

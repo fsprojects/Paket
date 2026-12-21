@@ -270,6 +270,196 @@ let ``#1621 generates binding redirect when references project with another targ
     config |> shouldContainText ``NUnit``
     config |> shouldContainText ``NUnit correct version``
 
+/// The version that the binding redirect of the assembly redirects to in the config.
+let private redirectedVersion (config: string) assemblyName =
+    let m =
+        Regex.Match(
+            config,
+            sprintf """name="%s"[^>]*/>\s*<bindingRedirect [^>]*newVersion="([^"]+)""" (Regex.Escape assemblyName)
+        )
+
+    Assert.IsTrue(m.Success, sprintf "no binding redirect for %s in:\n%s" assemblyName config)
+    m.Groups.[1].Value
+
+[<Test>]
+let ``#4299 redirects an SDK project to the assemblies of its framework for a referenced SDK project`` () =
+    let scenario = "i004299-redirects-sdk-project-reference"
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    let newVersion = redirectedVersion (config "App")
+
+    // the assemblies of lib/net462 of the packages, which the net48 project gets from NuGet,
+    // rather than those of lib/netstandard2.0, which the referenced project uses
+    newVersion "System.Collections.Immutable" |> shouldEqual "9.0.0.2"
+    newVersion "System.Runtime.CompilerServices.Unsafe" |> shouldEqual "6.0.3.0"
+    newVersion "System.Memory" |> shouldEqual "4.0.5.0"
+
+    // NuGet passes the packages of Lib on through SdkMid, a netstandard2.0 project
+    redirectedVersion (config "AppViaSdkMid") "System.Collections.Immutable"
+    |> shouldEqual "9.0.0.2"
+
+    // and through OldMid, an old-format project
+    redirectedVersion (config "AppViaOldMid") "System.Collections.Immutable"
+    |> shouldEqual "9.0.0.2"
+
+    // NuGet passes no package on through a reference without output, as the one to Lib as an analyzer: the net48
+    // project keeps the redirect of Paket 12.0.1, from the assembly of lib/netstandard2.0 that Lib uses
+    redirectedVersion (config "AppWithAnalyzer") "System.Memory"
+    |> shouldEqual "4.0.2.0"
+
+    // nor a package that the restore writes with PrivateAssets=All, for copy_local: true: the net48 project
+    // doesn't get lib/net462 of System.Collections.Immutable, and keeps the profile of LibWithCopyLocal
+    config "AppViaCopyLocal" |> shouldNotContainText "System.Collections.Immutable"
+
+    // but it passes on System.Memory, which has no copy_local, and its dependencies, but for
+    // System.Runtime.CompilerServices.Unsafe: the restore writes it with the settings of System.Collections.Immutable,
+    // which also depends on it, so with PrivateAssets=All, and NuGet doesn't pass it on, even as a dependency of
+    // System.Memory
+    let viaCopyLocal = config "AppViaCopyLocal"
+    redirectedVersion viaCopyLocal "System.Memory" |> shouldEqual "4.0.5.0"
+    redirectedVersion viaCopyLocal "System.Buffers" |> shouldEqual "4.0.5.0"
+    viaCopyLocal |> shouldNotContainText "System.Runtime.CompilerServices.Unsafe"
+
+    // nor a package that the restore doesn't write for the frameworks of the referenced project, as
+    // System.Collections.Immutable restricted to net48 in LibWithRestriction, a netstandard2.0 project
+    config "AppViaRestriction"
+    |> shouldNotContainText "System.Collections.Immutable"
+
+    // LibFromProps gets netstandard2.0 from its Directory.Build.props, which Paket doesn't read: the restrictions
+    // of the group, net48 and netstandard2.0, don't keep its packages from being passed on, and the net48 project
+    // gets the redirects that the assemblies of lib/net462 need between them
+    let viaPropsVersion = redirectedVersion (config "AppViaProps")
+    viaPropsVersion "System.Memory" |> shouldEqual "4.0.5.0"
+
+    viaPropsVersion "System.Runtime.CompilerServices.Unsafe"
+    |> shouldEqual "6.0.3.0"
+
+[<Test>]
+let ``#4299 redirects to the assemblies of an old-format project referenced through an SDK project`` () =
+    let scenario = "i004299-redirects-old-project-through-sdk-project"
+    use __ = install scenario |> fst
+
+    let configPath = Path.Combine(scenarioTempPath scenario, "App", "app.config")
+    let config = File.ReadAllText(configPath) |> normalizeLineEndings
+
+    // NuGet doesn't pass on the packages of the old-format project, which targets v4.0: the net48
+    // project gets the assembly of lib/net40 by copy-local, not the one of lib/net45
+    redirectedVersion config "nunit.framework" |> shouldEqual "3.0.5813.39032"
+
+[<Test>]
+let ``#4299 redirects to the assemblies of the frameworks that an SDK project declares`` () =
+    let scenario = "i004299-redirects-declared-net-framework"
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // AppFromProps gets net48 from its Directory.Build.props, which Paket doesn't read: Paket doesn't know the
+    // framework for which NuGet restores NUnit, which Lib passes on, and keeps the assembly of lib/net45, the one
+    // of Lib, rather than the one of lib/net40, the framework that Paket assumes without a declared one
+    redirectedVersion (config "AppFromProps") "nunit.framework"
+    |> shouldEqual "3.0.5813.39031"
+
+    // the config file of AppMulti, a net48;net8.0 project, holds the redirects of net48, the only one of its
+    // frameworks that uses them: for NUnit, which LibNet40 passes on, NuGet gives it the assembly of lib/net45,
+    // rather than the one of lib/net40, which LibNet40 gets
+    redirectedVersion (config "AppMulti") "nunit.framework"
+    |> shouldEqual "3.0.5813.39031"
+
+    // and so does the one of AppMultiWithNUnit, which has NUnit in its own paket.references, rather than the
+    // assembly that Paket takes for net8.0, 3.0.5813.39035: NuGet gives the one of lib/net45 to net8.0 too, through
+    // AssetTargetFallback
+    redirectedVersion (config "AppMultiWithNUnit") "nunit.framework"
+    |> shouldEqual "3.0.5813.39031"
+
+[<Test>]
+let ``#4299 redirects no package passed on that has no assembly for the framework of the referenced project`` () =
+    let scenario = "i004299-redirects-package-without-assembly-for-referenced-framework"
+
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // System.Net.Http, which Lib passes on to the net48 projects that reference it, has only reference assemblies and
+    // those of runtimes for netstandard2.0, the framework of Lib: NuGet gives the net48 projects the assembly of
+    // lib/net46, 4.1.1.3, which their build leaves out for the higher one of .NET Framework, and they get no redirect
+    // for it, even with redirects: force, nor for those of its dependencies that have no such assembly either
+    config "App" |> shouldNotContainText "System.Net.Http"
+
+    config "App" |> shouldNotContainText "System.Security.Cryptography.Algorithms"
+
+    // also through Mid, a net48 project without packages
+    config "AppViaMid" |> shouldNotContainText "System.Net.Http"
+
+    // and from LibFromProps, which gets netstandard2.0 from its Directory.Build.props: Paket doesn't know its
+    // framework, and passes on only the packages that have an assembly for net40, which it assumes, or for
+    // netstandard2.0
+    config "AppViaProps" |> shouldNotContainText "System.Net.Http"
+
+[<Test>]
+let ``#4299 redirects with redirects on no assembly that only a package passed on references at a lower version`` () =
+    let scenario = "i004299-redirects-reference-from-package-passed-on"
+
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // System.Runtime.InteropServices.RuntimeInformation 4.3.0, which Lib passes on to the net48 projects that
+    // reference it, has in lib/net45 an assembly that references System.Threading 4.0.0.0, whose package has 4.0.12.0
+    // in lib/netstandard1.3, the assembly of Lib, but none for net48, which has 4.0.11.0: the build of the net48
+    // projects puts no System.Threading in bin, and with redirects: on they get no redirect for it
+    config "App" |> shouldNotContainText "\"System.Threading\""
+
+    // also through Mid, a net48 project without packages, and for a project in the old format
+    config "AppViaMid" |> shouldNotContainText "\"System.Threading\""
+    config "OldAppViaMid" |> shouldNotContainText "\"System.Threading\""
+
+/// The version that the redirect of NUnit in projectB redirects to after an install of the scenario of
+/// #1621 with `redirects` instead of its `redirects: on`, and `projectBReferences` as paket.references
+/// of projectB.
+let private nunitRedirectOfProjectBIn1621 (redirects: string) (projectBReferences: string) =
+    let scenario = "i001621-different-framework"
+    use __ = prepare scenario
+    let root = scenarioTempPath scenario
+    let dependenciesPath = Path.Combine(root, "paket.dependencies")
+
+    let dependencies =
+        File.ReadAllText(dependenciesPath).Replace("redirects: on", redirects)
+
+    dependencies |> shouldContainText redirects
+    File.WriteAllText(dependenciesPath, dependencies)
+    File.WriteAllText(Path.Combine(root, "projectB", "paket.references"), projectBReferences)
+
+    directPaket "install" scenario |> ignore<string>
+
+    let config =
+        File.ReadAllText(Path.Combine(root, "projectB", "app.config"))
+        |> normalizeLineEndings
+
+    redirectedVersion config "nunit.framework"
+
+[<Test>]
+let ``#1621 redirects to the assembly of the framework of the project with redirects force`` () =
+    // the assembly of lib/net45, the framework of projectB, rather than the one of lib/net40, the
+    // framework of projectA, which projectB references
+    nunitRedirectOfProjectBIn1621 "redirects: force" "NUnit"
+    |> shouldEqual "3.0.5813.39031"
+
+[<Test>]
+let ``#1621 redirects with redirects force set only in paket.references`` () =
+    // the group sets no redirects: only the setting of NUnit in projectB/paket.references asks for one
+    nunitRedirectOfProjectBIn1621 "// no redirects for the group" "NUnit redirects: force"
+    |> shouldEqual "3.0.5813.39031"
+
 [<Test>]
 let ``#1783 generates binding redirect when assembly with different version of main group`` () =
     let scenario = "i001783-different-versions"

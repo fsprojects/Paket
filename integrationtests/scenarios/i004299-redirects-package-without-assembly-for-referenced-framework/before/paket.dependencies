@@ -1,0 +1,5 @@
+source https://api.nuget.org/v3/index.json
+storage: none
+redirects: force
+
+nuget System.Net.Http 4.3.4

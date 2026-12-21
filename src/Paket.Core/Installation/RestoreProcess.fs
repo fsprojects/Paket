@@ -629,12 +629,106 @@ let private matchesRestrictions targetProfile restrictions =
     | AutoDetectFramework -> true
 
 /// Whether the restore of an SDK-style project writes a package of the lock file for the target profile, unless the
-/// paket.references of the project excludes it.
-let private isWrittenFor (resolvedPackage: PackageInfo) targetProfile =
+/// paket.references of the project excludes it. Without a target profile, the restrictions are not checked.
+let private isWrittenFor (resolvedPackage: PackageInfo) (targetProfile: TargetProfile option) =
     resolvedPackage.Name
     <> PackageName "Microsoft.Azure.WebJobs.Script.ExtensionsMetadataGenerator" // #3345
     && not (ImplicitPackages.Contains resolvedPackage.Name)
-    && matchesRestrictions targetProfile resolvedPackage.Settings.FrameworkRestrictions
+    && targetProfile
+       |> Option.forall (fun targetProfile ->
+           matchesRestrictions targetProfile resolvedPackage.Settings.FrameworkRestrictions
+       )
+
+/// The packages of a group of the lock file that the restore of an SDK-style project writes for the target profile (see
+/// createProjectReferencesFiles), with their copy_local: those of the hull of its paket.references that isWrittenFor
+/// keeps and that no line of its paket.references excludes. Without a target profile, the restrictions are not checked.
+let private writtenPackagesFor (lockFile: LockFile) groupName (referencesFile: ReferencesFile) targetProfile =
+    let lockGroup = lockFile.Groups.[groupName]
+
+    let excludes =
+        match referencesFile.Groups |> Map.tryFind groupName with
+        | Some group ->
+            group.NugetPackages
+            |> List.collect (fun p -> p.Settings.Excludes)
+            |> Seq.map PackageName
+            |> Set.ofSeq
+        | None -> Set.empty
+
+    // a single line of a package that paket.references lists twice in the group, as in two blocks of it: the restore
+    // of an SDK-style project fails on it, but not the install of an old-format project. As in the hull, the lines whose
+    // restrictions don't match the profile are left out first, so that the one kept is one that the hull reads
+    let referencesFile = {
+        referencesFile with
+            Groups =
+                referencesFile.Groups
+                |> Map.change
+                    groupName
+                    (Option.map (fun group -> {
+                        group with
+                            NugetPackages =
+                                group.NugetPackages
+                                |> List.filter (fun p ->
+                                    targetProfile
+                                    |> Option.forall (fun targetProfile ->
+                                        matchesRestrictions targetProfile p.Settings.FrameworkRestrictions
+                                    )
+                                )
+                                |> List.distinctBy (fun p -> p.Name)
+                    }))
+    }
+
+    let hull, _ =
+        lockFile.GetOrderedPackageHull(groupName, referencesFile, targetProfile)
+
+    hull
+    |> List.choose (fun ((_, packageName), packageSettings, _) ->
+        let resolvedPackage = lockGroup.GetPackage packageName
+
+        if
+            not (excludes.Contains packageName)
+            && isWrittenFor resolvedPackage targetProfile
+        then
+            Some(packageName, combineCopyLocal resolvedPackage.Settings packageSettings)
+        else
+            None
+    )
+
+/// The packages of a group of the lock file that NuGet passes on with their assemblies to the projects that reference an
+/// SDK-style project, from what its restore writes for the profiles that its project file declares (see
+/// writtenPackagesFor): the packages that it writes without copy_local, and those that it writes that they depend on,
+/// through packages that it writes. A package that it writes with copy_local: false, as ExcludeAssets=runtime, is
+/// passed on only as such a dependency. NuGet doesn't pass on a package written with copy_local: true, as
+/// PrivateAssets=All, even when a package that it passes on depends on it. Nor does Paket count a package that the
+/// restore doesn't write for the profile, as one whose restrictions in the lock file don't match it: NuGet gives it to
+/// the projects that reference the project when they need it, as System.ValueTuple under System.Text.Json to one for
+/// .NET Framework, but resolves it itself, at the lowest version that the packages that depend on it allow rather than
+/// at the one of the lock file.
+/// Without a declared profile, as for a framework that comes from Directory.Build.props, the restore of MSBuild gets a
+/// framework that Paket doesn't know, and the restrictions are not checked.
+let passedOnPackages (lockFile: LockFile) groupName (referencesFile: ReferencesFile) declaredProfiles =
+    let passedOnFor targetProfile =
+        // the copy_local of each package that the restore writes for the profile
+        let written =
+            writtenPackagesFor lockFile groupName referencesFile targetProfile |> Map.ofList
+
+        let passedOn = System.Collections.Generic.HashSet<PackageName>()
+
+        let rec passOn packageName =
+            match written |> Map.tryFind packageName with
+            | Some copyLocal when copyLocal <> Some true && passedOn.Add packageName ->
+                for dependency in lockFile.GetDirectDependenciesOfSafe(groupName, packageName, referencesFile.FileName) do
+                    passOn dependency
+            | _ -> ()
+
+        for KeyValue(packageName, copyLocal) in written do
+            if Option.isNone copyLocal then
+                passOn packageName
+
+        Set.ofSeq passedOn
+
+    match declaredProfiles with
+    | [] -> passedOnFor None
+    | profiles -> profiles |> List.map (Some >> passedOnFor) |> Set.unionMany
 
 let createProjectReferencesFiles
     (lockFile: LockFile)
@@ -710,7 +804,7 @@ let createProjectReferencesFiles
 
                 let restore =
                     not (excludes.Contains resolvedPackage.Name)
-                    && isWrittenFor resolvedPackage targetProfile
+                    && isWrittenFor resolvedPackage (Some targetProfile)
 
                 if restore then
                     let direct = allDirectPackages.Contains packageName

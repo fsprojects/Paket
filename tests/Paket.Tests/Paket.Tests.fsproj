@@ -205,6 +205,7 @@
     <Compile Include="InstallModel\InstallNuGetContentsTests.fs" />
     <Compile Include="InstallModel\PaketPropsTests.fs" />
     <Compile Include="InstallModel\RestoreTargetsSpecs.fs" />
+    <Compile Include="InstallModel\PassedOnPackagesSpecs.fs" />
     <Compile Include="Packaging\PackageProcessSpecs.fs" />
     <Compile Include="Packaging\NupkgWriterSpecs.fs" />
     <Compile Include="Packaging\AssemblyMetadataSpecs.fs" />

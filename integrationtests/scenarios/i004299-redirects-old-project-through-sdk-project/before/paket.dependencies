@@ -1,0 +1,4 @@
+source https://api.nuget.org/v3/index.json
+redirects: force
+
+nuget NUnit = 3.0.1
