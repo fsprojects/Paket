@@ -551,6 +551,44 @@ let private applyBindingRedirects
                         None
                 )
 
+        // The build of a project for .NET Framework leaves out the assembly of a package that only forwards types to
+        // the framework when the framework has a higher version of it, in the box from 4.7.1 on or among the facades
+        // that the SDK adds for netstandard: net48 has 4.1.1.0 of System.Text.RegularExpressions, whose package 4.3.0
+        // has 4.1.0.0 in lib/net463. Also in the old format, for which Microsoft.NET.Build.Extensions turns on
+        // ResolveAssemblyConflicts: the build leaves out the reference that Paket writes to the assembly, and its copy
+        // from the projects that the project references. Paket takes as such a version the one of the assembly of the
+        // package for netstandard2.0, 4.1.1.0 of lib/netstandard1.6, and leaves out the assembly of a .NET Framework
+        // profile that the project declares when it is lower, so that the redirect takes those of the other profiles,
+        // as with Paket 12.0.1. Only for a package that also comes with another profile, through the projects that the
+        // project references or another of its frameworks: one that the project alone gets, for its .NET Framework
+        // frameworks only, keeps its redirect
+        let isSupersededFacade =
+            let netFrameworkProfiles = declaredProfiles |> List.filter isNetFrameworkProfile
+
+            let withOtherProfiles =
+                lazy
+                    (usedPairs.Force()
+                     |> Seq.filter (fun (_, profile) -> not (List.contains profile netFrameworkProfiles))
+                     |> Seq.map fst
+                     |> Set.ofSeq)
+
+            let netstandard =
+                TargetProfile.SinglePlatform(DotNetStandard DotNetStandardVersion.V2_0)
+
+            fun (model: InstallModel) profile path ->
+                List.contains profile netFrameworkProfiles
+                && withOtherProfiles.Force().Contains model.PackageName
+                && readAssembly path
+                   |> Option.exists (fun assembly ->
+                       assembly.IsFacade
+                       && model.GetLegacyReferences netstandard
+                          |> Seq.filter (fun library -> FileInfo(library.Path).Name = FileInfo(path).Name)
+                          |> Seq.exists (fun library ->
+                              readAssembly library.Path
+                              |> Option.exists (fun other -> other.Version > assembly.Version)
+                          )
+                   )
+
         let assemblies =
             if canWriteRedirects && packages |> List.exists createsRedirectsForProject then
                 packages
@@ -561,6 +599,7 @@ let private applyBindingRedirects
                         let isAdded = addedPairs.Contains(model.PackageName, profile)
 
                         model.GetLegacyReferences profile
+                        |> Seq.filter (fun x -> not (isSupersededFacade model profile x.Path))
                         |> Seq.map (fun x -> x, redirects, profile, isAdded)
                     )
                 )

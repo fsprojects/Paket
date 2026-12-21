@@ -404,6 +404,36 @@ let ``#4299 redirects no package passed on that has no assembly for the framewor
     config "AppViaProps" |> shouldNotContainText "System.Net.Http"
 
 [<Test>]
+let ``#4299 redirects no project to the assembly of a package that .NET Framework supersedes`` () =
+    let scenario = "i004299-redirects-package-superseded-by-framework"
+
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // System.Text.RegularExpressions 4.3.0, which Lib passes on to the net48 projects that reference it, has in
+    // lib/net463 an assembly that only forwards its types to .NET Framework, 4.1.0.0, which their build leaves out for
+    // the higher one of .NET Framework 4.8, 4.1.1.0: with redirects: force, they get the version of
+    // lib/netstandard1.6, the assembly of Lib, 4.1.1.0
+    redirectedVersion (config "App") "System.Text.RegularExpressions"
+    |> shouldEqual "4.1.1.0"
+
+    // also when the project gets the package itself
+    redirectedVersion (config "AppOwn") "System.Text.RegularExpressions"
+    |> shouldEqual "4.1.1.0"
+
+    // and for a project in the old format, whose build leaves out the reference to the assembly of the package for
+    // the one of .NET Framework too
+    redirectedVersion (config "OldAppOwn") "System.Text.RegularExpressions"
+    |> shouldEqual "4.1.1.0"
+
+    // and none from LibFromProps, which gets netstandard2.0 from its Directory.Build.props: Paket assumes net40 for
+    // it, for which the package has no assembly
+    config "AppViaProps" |> shouldNotContainText "System.Text.RegularExpressions"
+
+[<Test>]
 let ``#4299 redirects with redirects on no assembly that only a package passed on references at a lower version`` () =
     let scenario = "i004299-redirects-reference-from-package-passed-on"
 
