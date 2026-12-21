@@ -1,0 +1,13 @@
+source https://api.nuget.org/v3/index.json
+redirects: on
+storage: none
+
+nuget System.Buffers 4.6.1
+nuget System.Text.Json 8.0.5
+
+group Test
+source https://api.nuget.org/v3/index.json
+redirects: force
+storage: none
+
+nuget System.Buffers 4.6.0

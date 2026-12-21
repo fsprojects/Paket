@@ -693,20 +693,20 @@ let private writtenPackagesFor (lockFile: LockFile) groupName (referencesFile: R
             None
     )
 
-/// The packages of a group of the lock file that NuGet passes on with their assemblies to the projects that reference an
-/// SDK-style project, from what its restore writes for the profiles that its project file declares (see
-/// writtenPackagesFor): the packages that it writes without copy_local, and those that it writes that they depend on,
-/// through packages that it writes. A package that it writes with copy_local: false, as ExcludeAssets=runtime, is
-/// passed on only as such a dependency. NuGet doesn't pass on a package written with copy_local: true, as
-/// PrivateAssets=All, even when a package that it passes on depends on it. Nor does Paket count a package that the
-/// restore doesn't write for the profile, as one whose restrictions in the lock file don't match it: NuGet gives it to
-/// the projects that reference the project when they need it, as System.ValueTuple under System.Text.Json to one for
-/// .NET Framework, but resolves it itself, at the lowest version that the packages that depend on it allow rather than
-/// at the one of the lock file.
+/// The packages of a group of the lock file that the restore of an SDK-style project writes for the profiles that its
+/// project file declares (see writtenPackagesFor), whatever their copy_local, and those of them that NuGet passes on
+/// with their assemblies to the projects that reference it: the packages that it writes without copy_local, and those
+/// that it writes that they depend on, through packages that it writes. A package that it writes with copy_local:
+/// false, as ExcludeAssets=runtime, is passed on only as such a dependency. NuGet doesn't pass on a package written with
+/// copy_local: true, as PrivateAssets=All, even when a package that it passes on depends on it. Nor does Paket count a
+/// package that the restore doesn't write for the profile, as one whose restrictions in the lock file don't match it:
+/// NuGet gives it to the projects that reference the project when they need it, as System.ValueTuple under
+/// System.Text.Json to one for .NET Framework, but resolves it itself, at the lowest version that the packages that
+/// depend on it allow rather than at the one of the lock file.
 /// Without a declared profile, as for a framework that comes from Directory.Build.props, the restore of MSBuild gets a
 /// framework that Paket doesn't know, and the restrictions are not checked.
 let passedOnPackages (lockFile: LockFile) groupName (referencesFile: ReferencesFile) declaredProfiles =
-    let passedOnFor targetProfile =
+    let writtenAndPassedOnFor targetProfile =
         // the copy_local of each package that the restore writes for the profile
         let written =
             writtenPackagesFor lockFile groupName referencesFile targetProfile |> Map.ofList
@@ -724,11 +724,15 @@ let passedOnPackages (lockFile: LockFile) groupName (referencesFile: ReferencesF
             if Option.isNone copyLocal then
                 passOn packageName
 
-        Set.ofSeq passedOn
+        Set.ofSeq written.Keys, Set.ofSeq passedOn
 
     match declaredProfiles with
-    | [] -> passedOnFor None
-    | profiles -> profiles |> List.map (Some >> passedOnFor) |> Set.unionMany
+    | [] -> writtenAndPassedOnFor None
+    | profiles ->
+        let written, passedOn =
+            profiles |> List.map (Some >> writtenAndPassedOnFor) |> List.unzip
+
+        Set.unionMany written, Set.unionMany passedOn
 
 let createProjectReferencesFiles
     (lockFile: LockFile)

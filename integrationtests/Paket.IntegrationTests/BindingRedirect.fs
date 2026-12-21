@@ -338,6 +338,14 @@ let ``#4299 redirects an SDK project to the assemblies of its framework for a re
     viaPropsVersion "System.Runtime.CompilerServices.Unsafe"
     |> shouldEqual "6.0.3.0"
 
+    // AppFromProps gets net48 from its Directory.Build.props, and references Lib and MidInTest, a net48 project that
+    // gets System.Memory 4.5.5 in group Test and references LibNet48, a net48 one with System.Collections.Immutable in
+    // the main group: NuGet gives it 4.6.3, which Lib passes on, and Paket keeps for a package that a project gets at
+    // two versions the redirect of Paket 12.0.1, the highest assembly of the pass of the main group, 4.0.5.0 of
+    // lib/net462 of 4.6.3, which LibNet48 gets, rather than 4.0.2.0 of lib/netstandard2.0, which Lib gets
+    redirectedVersion (config "AppFromProps") "System.Memory"
+    |> shouldEqual "4.0.5.0"
+
 [<Test>]
 let ``#4299 redirects to the assemblies of an old-format project referenced through an SDK project`` () =
     let scenario = "i004299-redirects-old-project-through-sdk-project"
@@ -376,6 +384,179 @@ let ``#4299 redirects to the assemblies of the frameworks that an SDK project de
     // AssetTargetFallback
     redirectedVersion (config "AppMultiWithNUnit") "nunit.framework"
     |> shouldEqual "3.0.5813.39031"
+
+[<Test>]
+let ``#4299 keeps the redirect of Paket 12.0.1 for a package that a referenced project gets at another version in another group``
+    ()
+    =
+    let scenario = "i004299-redirects-package-in-two-groups"
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // the net48 projects get System.Buffers 4.6.1 in the Main group, and LibTest, which they reference, 4.6.0 in the
+    // Test group: NuGet resolves the groups together and gives them the version of their own PackageReference, whose
+    // lib/net462 holds 4.0.5.0, but Paket writes the redirects of one group after the other, and keeps for a package
+    // that a project gets at two versions the redirect of Paket 12.0.1, the one that the Test group, applied last, asks
+    // for with its redirects: force, 4.0.2.0 of lib/netstandard2.0 of 4.6.0, which LibTest uses
+    redirectedVersion (config "App") "System.Buffers" |> shouldEqual "4.0.2.0"
+
+    redirectedVersion (config "AppWithForce") "System.Buffers"
+    |> shouldEqual "4.0.2.0"
+
+    // also when LibTest comes through Mid, a net48 project without packages
+    redirectedVersion (config "AppViaMid") "System.Buffers" |> shouldEqual "4.0.2.0"
+
+[<Test>]
+let ``#4299 keeps the redirects of Paket 12.0.1 for a package that a project gets at two versions through the projects that it references``
+    ()
+    =
+    let scenario = "i004299-redirects-package-at-two-versions-through-references"
+    use __ = install scenario |> fst
+
+    let config =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, "App", "app.config"))
+        |> normalizeLineEndings
+
+    // App, a net48 project, references Mid, a netstandard2.0 one with System.Memory 4.5.5 in the Main group, which
+    // references Lib, a netstandard2.0 one with 4.6.3 in the Test group: NuGet gives App the versions of Mid, the
+    // nearest references, and its output holds 4.0.3.0 of System.Buffers 4.5.1 and 4.1.4.0 of System.Numerics.Vectors
+    // 4.5.0. Paket keeps the redirects of Paket 12.0.1 for these packages, which the project gets at two versions: the
+    // pairs of App with the packages that Lib passes on would give it in the pass of the Test group the assemblies of
+    // lib/net462 of 4.6.3 and of its dependencies
+    redirectedVersion config "System.Buffers" |> shouldEqual "4.0.3.0"
+    redirectedVersion config "System.Numerics.Vectors" |> shouldEqual "4.1.4.0"
+    config |> shouldNotContainText "\"System.Memory\""
+    config |> shouldNotContainText "System.Runtime.CompilerServices.Unsafe"
+
+[<Test>]
+let ``#4299 keeps with --only-referenced the redirects of Paket 12.0.2 for a package that a referenced project gets in a strict group at another version``
+    ()
+    =
+    let scenario = "i004299-redirects-package-at-two-versions-through-references"
+    use __ = paket "install --only-referenced" scenario |> fst
+
+    let config =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, "AppViaMidStrict", "app.config"))
+        |> normalizeLineEndings
+
+    // AppViaMidStrict, a net48 project, references MidStrict, a netstandard2.0 one with System.Memory 4.5.5 in the
+    // Strict group, which has references: strict, which references Lib, with 4.6.3 in the Test group: NuGet gives the
+    // project the versions that the restore of MidStrict writes, the nearest references, also for the dependencies of
+    // System.Memory, and its output holds 4.0.3.0 of System.Buffers 4.5.1, which needs no redirect. With
+    // --only-referenced, the install has no package of the Strict group that no paket.references gets there, as
+    // System.Buffers, but MidStrict passes it on all the same: the project keeps the redirects of Paket 12.0.2 for the
+    // packages that it gets at two versions, none, rather than 4.0.5.0 of lib/net462 of System.Buffers 4.6.1, which
+    // the pairs of the project with the packages that Lib passes on would give it in the pass of the Test group
+    config |> shouldNotContainText "\"System.Memory\""
+    config |> shouldNotContainText "System.Buffers"
+    config |> shouldNotContainText "System.Numerics.Vectors"
+    config |> shouldNotContainText "System.Runtime.CompilerServices.Unsafe"
+
+[<Test>]
+let ``#4299 keeps the redirects of Paket 12.0.2 for a package that the restore of a project writes with copy_local true in another group at another version``
+    ()
+    =
+    let scenario = "i004299-redirects-package-at-two-versions-through-references"
+    use __ = install scenario |> fst
+
+    let config =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, "AppStrictCopyLocal", "app.config"))
+        |> normalizeLineEndings
+
+    // AppStrictCopyLocal, a net48 project, gets System.Memory 4.5.5 with copy_local: true in the Strict group, and
+    // references Lib, a netstandard2.0 one with 4.6.3 in the Test group: NuGet gives the project the versions that its
+    // own restore writes, also for the dependencies of System.Memory, and its output holds 4.0.3.0 of System.Buffers
+    // 4.5.1, which needs no redirect. The project passes on none of these packages, which its restore writes with
+    // copy_local: true or only under such a package, but it gets them at two versions all the same: it keeps the
+    // redirects of Paket 12.0.2 for them, none, rather than 4.0.5.0 of lib/net462 of System.Buffers 4.6.1, which its
+    // pairs with the packages that Lib passes on would give it in the pass of the Test group
+    config |> shouldNotContainText "\"System.Memory\""
+    config |> shouldNotContainText "System.Buffers"
+    config |> shouldNotContainText "System.Numerics.Vectors"
+    config |> shouldNotContainText "System.Runtime.CompilerServices.Unsafe"
+
+[<Test>]
+let ``#4299 redirects to the assemblies of its framework a project that references without output a project with another version in another group``
+    ()
+    =
+    let scenario = "i004299-redirects-package-at-two-versions-through-references"
+    use __ = install scenario |> fst
+
+    let config =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, "AppWithAnalyzer", "app.config"))
+        |> normalizeLineEndings
+
+    // AppWithAnalyzer, a net48 project, references Lib, a netstandard2.0 one with System.Memory 4.6.3 in the Test
+    // group, and Mid, with 4.5.5 in the Main group, as an analyzer, with ReferenceOutputAssembly="false": NuGet leaves
+    // Mid out of the restore of the project, which gets only the versions that Lib passes on, and its output holds the
+    // assemblies of lib/net462 of 4.6.3 and of its dependencies. The project keeps the pairs of Mid, as with Paket
+    // 12.0.2, but doesn't get its packages, so that they don't make it keep the redirects of Paket 12.0.2, as 4.0.3.0
+    // of System.Buffers 4.5.1, which Mid uses
+    redirectedVersion config "System.Memory" |> shouldEqual "4.0.5.0"
+    redirectedVersion config "System.Buffers" |> shouldEqual "4.0.5.0"
+    redirectedVersion config "System.Numerics.Vectors" |> shouldEqual "4.1.6.0"
+
+    redirectedVersion config "System.Runtime.CompilerServices.Unsafe"
+    |> shouldEqual "6.0.3.0"
+
+[<Test>]
+let ``#4299 redirects a package that the project gets in another group at the same version`` () =
+    let scenario = "i004299-redirects-same-version-in-two-groups"
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // the net48 projects get System.Memory 4.6.3 in the Test group, and Lib, which they reference, the same version
+    // in the Main group, under System.Text.Json, whose assembly of lib/net462 references an older System.Memory: only
+    // the Main group sees that the assembly of lib/net462 of System.Memory, 4.0.5.0, needs a redirect, rather than
+    // the one of lib/netstandard2.0 that Lib uses
+    redirectedVersion (config "App") "System.Memory" |> shouldEqual "4.0.5.0"
+
+[<Test>]
+let ``#4299 redirects a package that the project gets in another group at a version with the same assembly`` () =
+    let scenario = "i004299-redirects-same-assembly-version-in-two-groups"
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // the net48 projects get Newtonsoft.Json 13.0.3 in the Test group, and the libraries that they reference 13.0.1 in
+    // the Main group, under Newtonsoft.Json.Bson, whose assembly references 12.0.0.0: the projects keep for a package
+    // that they get at two versions the redirect of Paket 12.0.1, which only the Main group asks for, and both
+    // versions hold 13.0.0.0
+    redirectedVersion (config "App") "Newtonsoft.Json" |> shouldEqual "13.0.0.0"
+
+    // also when Lib comes through Mid, a net48 project without packages
+    redirectedVersion (config "AppMid") "Newtonsoft.Json" |> shouldEqual "13.0.0.0"
+
+    // and in the old format, for a library in the old format
+    redirectedVersion (config "AppOld") "Newtonsoft.Json" |> shouldEqual "13.0.0.0"
+
+[<Test>]
+let ``#4299 redirects a package that the project gets in another group only for another framework`` () =
+    let scenario = "i004299-redirects-package-of-other-group-for-other-framework"
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // the net48;net8.0 projects get Microsoft.Bcl.AsyncInterfaces 9.0.0 in another group only for net8.0, which doesn't
+    // read the config file, from the restriction of the group or of the line of paket.references: for net48, NuGet gives
+    // them the version that Lib, which they reference, gets in the Main group, under System.Text.Json. Paket, which
+    // keeps for a package that a project gets at two versions the redirect of Paket 12.0.1, writes the one that the
+    // Main group asks for
+    redirectedVersion (config "AppMT") "Microsoft.Bcl.AsyncInterfaces"
+    |> shouldEqual "11.0.0.1"
+
+    redirectedVersion (config "AppLine") "Microsoft.Bcl.AsyncInterfaces"
+    |> shouldEqual "11.0.0.1"
 
 [<Test>]
 let ``#4299 redirects no package passed on that has no assembly for the framework of the referenced project`` () =
@@ -452,6 +633,26 @@ let ``#4299 redirects with redirects on no assembly that only a package passed o
     // also through Mid, a net48 project without packages, and for a project in the old format
     config "AppViaMid" |> shouldNotContainText "\"System.Threading\""
     config "OldAppViaMid" |> shouldNotContainText "\"System.Threading\""
+
+[<Test>]
+let ``#4299 redirects with redirects on no assembly that only a package of another group of the project references at a lower version``
+    ()
+    =
+    let scenario = "i004299-redirects-reference-from-package-passed-on"
+
+    use __ = install scenario |> fst
+
+    let config project =
+        File.ReadAllText(Path.Combine(scenarioTempPath scenario, project, "app.config"))
+        |> normalizeLineEndings
+
+    // AppDiagnosticsInTest, a net48 project with System.Diagnostics.DiagnosticSource 4.3.0 in group Test, references
+    // Lib and LibDiagnostics, a net48 one that gets 8.0.1 in the main group: for a package that it gets at two
+    // versions, it keeps the redirects of Paket 12.0.1, those that the assembly of lib/net462 of 8.0.1 asks for in the
+    // pass of the main group, and gets none for System.Threading either
+    let diagnosticsInTest = config "AppDiagnosticsInTest"
+    diagnosticsInTest |> shouldNotContainText "\"System.Threading\""
+    redirectedVersion diagnosticsInTest "System.Memory" |> shouldEqual "4.0.5.0"
 
 /// The version that the redirect of NUnit in projectB redirects to after an install of the scenario of
 /// #1621 with `redirects` instead of its `redirects: on`, and `projectBReferences` as paket.references

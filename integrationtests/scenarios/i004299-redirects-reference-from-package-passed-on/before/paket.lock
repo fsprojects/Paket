@@ -8,6 +8,106 @@ NUGET
     runtime.native.System (4.3.1) - restriction: == netstandard2.0
       Microsoft.NETCore.Platforms (>= 1.1.1)
       Microsoft.NETCore.Targets (>= 1.1.3)
+    System.Buffers (4.6.1)
+    System.Diagnostics.DiagnosticSource (8.0.1)
+      System.Memory (>= 4.5.5)
+      System.Runtime.CompilerServices.Unsafe (>= 6.0)
+    System.Globalization (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.IO (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+      System.Text.Encoding (>= 4.3) - restriction: == netstandard2.0
+      System.Threading.Tasks (>= 4.3) - restriction: == netstandard2.0
+    System.Memory (4.6.3)
+      System.Buffers (>= 4.6.1)
+      System.Numerics.Vectors (>= 4.6.1)
+      System.Runtime.CompilerServices.Unsafe (>= 6.1.2)
+    System.Numerics.Vectors (4.6.1)
+    System.Reflection (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.IO (>= 4.3) - restriction: == netstandard2.0
+      System.Reflection.Primitives (>= 4.3) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.Reflection.Extensions (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Reflection (>= 4.3) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.Reflection.Primitives (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.Resources.ResourceManager (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Globalization (>= 4.3) - restriction: == netstandard2.0
+      System.Reflection (>= 4.3) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.Runtime (4.3.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1.3) - restriction: == netstandard2.0
+    System.Runtime.CompilerServices.Unsafe (6.1.2)
+    System.Runtime.Handles (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.Runtime.InteropServices (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Reflection (>= 4.3) - restriction: == netstandard2.0
+      System.Reflection.Primitives (>= 4.3) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3)
+      System.Runtime.Handles (>= 4.3) - restriction: == netstandard2.0
+    System.Runtime.InteropServices.RuntimeInformation (4.3)
+      runtime.native.System (>= 4.3) - restriction: == netstandard2.0
+      System.Reflection (>= 4.3) - restriction: == netstandard2.0
+      System.Reflection.Extensions (>= 4.3) - restriction: == netstandard2.0
+      System.Resources.ResourceManager (>= 4.3) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+      System.Runtime.InteropServices (>= 4.3) - restriction: == netstandard2.0
+      System.Threading (>= 4.3) - restriction: == netstandard2.0
+    System.Text.Encoding (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.Threading (4.3) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+      System.Threading.Tasks (>= 4.3) - restriction: == netstandard2.0
+    System.Threading.Tasks (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+
+GROUP Test
+REDIRECTS: ON
+STORAGE: NONE
+RESTRICTION: || (== net48) (== netstandard2.0)
+NUGET
+  remote: https://api.nuget.org/v3/index.json
+    Microsoft.NETCore.Platforms (7.0.4) - restriction: == netstandard2.0
+    Microsoft.NETCore.Targets (5.0) - restriction: == netstandard2.0
+    runtime.native.System (4.3.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1.1)
+      Microsoft.NETCore.Targets (>= 1.1.3)
+    System.Collections (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+    System.Diagnostics.DiagnosticSource (4.3)
+      System.Collections (>= 4.3) - restriction: == netstandard2.0
+      System.Diagnostics.Tracing (>= 4.3) - restriction: == netstandard2.0
+      System.Reflection (>= 4.3) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
+      System.Threading (>= 4.3) - restriction: == netstandard2.0
+    System.Diagnostics.Tracing (4.3) - restriction: == netstandard2.0
+      Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
+      Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0
+      System.Runtime (>= 4.3) - restriction: == netstandard2.0
     System.Globalization (4.3) - restriction: == netstandard2.0
       Microsoft.NETCore.Platforms (>= 1.1) - restriction: == netstandard2.0
       Microsoft.NETCore.Targets (>= 1.1) - restriction: == netstandard2.0

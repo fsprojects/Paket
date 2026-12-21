@@ -44,6 +44,7 @@ let private passedOn references declaredProfiles =
         Constants.MainDependencyGroup
         (ReferencesFile.FromLines(toLines references))
         declaredProfiles
+    |> snd
     |> Set.map (fun (p: PackageName) -> p.ToString())
 
 [<Test>]

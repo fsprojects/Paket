@@ -1,0 +1,27 @@
+source https://api.nuget.org/v3/index.json
+framework: net48, netstandard2.0
+redirects: on
+storage: none
+
+nuget System.Memory 4.5.5
+nuget System.Buffers 4.5.1
+nuget System.Runtime.CompilerServices.Unsafe 4.5.3
+nuget System.Numerics.Vectors 4.5.0
+
+group Test
+source https://api.nuget.org/v3/index.json
+framework: net48, netstandard2.0
+redirects: on
+storage: none
+
+nuget System.Memory 4.6.3
+
+group Strict
+source https://api.nuget.org/v3/index.json
+framework: net48, netstandard2.0
+redirects: on
+references: strict
+storage: none
+strategy: min
+
+nuget System.Memory 4.5.5
