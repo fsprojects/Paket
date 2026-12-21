@@ -623,6 +623,19 @@ let createPaketCLIToolsFile (cliTools: ResolvedPackage seq) (fileInfo: FileInfo)
 
 let ImplicitPackages = Set.ofList [ PackageName "NETStandard.Library" ]
 
+let private matchesRestrictions targetProfile restrictions =
+    match restrictions with
+    | ExplicitRestriction restrictions -> isTargetMatchingRestrictions (restrictions, targetProfile)
+    | AutoDetectFramework -> true
+
+/// Whether the restore of an SDK-style project writes a package of the lock file for the target profile, unless the
+/// paket.references of the project excludes it.
+let private isWrittenFor (resolvedPackage: PackageInfo) targetProfile =
+    resolvedPackage.Name
+    <> PackageName "Microsoft.Azure.WebJobs.Script.ExtensionsMetadataGenerator" // #3345
+    && not (ImplicitPackages.Contains resolvedPackage.Name)
+    && matchesRestrictions targetProfile resolvedPackage.Settings.FrameworkRestrictions
+
 let createProjectReferencesFiles
     (lockFile: LockFile)
     (projectFile: ProjectFile)
@@ -696,15 +709,8 @@ let createProjectReferencesFiles
                 let _, packageName = key
 
                 let restore =
-                    packageName
-                    <> PackageName "Microsoft.Azure.WebJobs.Script.ExtensionsMetadataGenerator"
-                    && // #3345
                     not (excludes.Contains resolvedPackage.Name)
-                    && not (ImplicitPackages.Contains resolvedPackage.Name)
-                    && match resolvedPackage.Settings.FrameworkRestrictions with
-                       | Requirements.ExplicitRestriction restrictions ->
-                           Requirements.isTargetMatchingRestrictions (restrictions, targetProfile)
-                       | _ -> true
+                    && isWrittenFor resolvedPackage targetProfile
 
                 if restore then
                     let direct = allDirectPackages.Contains packageName
