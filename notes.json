@@ -4,31 +4,30 @@
     "labelling_after": 4022,
     "investigation_after": null
   },
-  "issues": [],
+  "issues": [
+    {
+      "number": 4017,
+      "state": "resolution_recommended",
+      "updated_at": "2026-12-22",
+      "note": "commented: fixed since 10.0.0 (a3f8d4e13); can be closed"
+    }
+  ],
   "fixes": [
     {
-      "issue": 4443,
+      "issue": 4221,
       "pr": null,
-      "branch": "repo-assist/fix-issue-4443-slnx-restore",
+      "branch": "repo-assist/fix-issue-4221-inverted-prerelease-range",
       "status": "open",
-      "updated_at": "2026-10-11",
-      "note": "slnx restore PR opened; build unverified in that run; retry restore/build/tests with current network policy"
-    },
-    {
-      "issue": 4455,
-      "pr": null,
-      "branch": "repo-assist/fix-issue-4455-fsharpcore-redirects-warning",
-      "status": "open",
-      "updated_at": "2026-10-16",
-      "note": "PR opened; unbuilt in that run; retry restore/build/tests with current network policy"
+      "updated_at": "2026-12-22",
+      "note": "draft PR requested; QuickTest 1604 passed"
     },
     {
       "issue": 4193,
       "pr": 4515,
-      "branch": "repo-assist/fix-issue-4193-projectref-wildcard",
+      "branch": "repo-assist/fix-issue-4193-projectref-wildcard-270ee3f22a23bc22",
       "status": "open",
-      "updated_at": "2026-12-12",
-      "note": "wildcard ProjectReference expansion; 11 InterProjectDependencySpecs pass. Build needs XDG_RUNTIME_DIR set and -p:NuGetAudit=false (NU1902)"
+      "updated_at": "2026-12-22",
+      "note": "merged master; QuickTest passed. Build needs XDG_RUNTIME_DIR set and NuGetAudit=false"
     }
   ],
   "checks": [],
