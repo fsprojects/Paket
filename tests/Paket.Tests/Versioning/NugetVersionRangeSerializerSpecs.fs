@@ -71,3 +71,16 @@ let ``can format range version`` () =
     VersionRange.Range(VersionRangeBound.Including, SemVer.Parse "2.2", SemVer.Parse "3", VersionRangeBound.Including)
     |> format
     |> shouldEqual "[2.2.0,3.0.0]"
+
+[<Test>]
+let ``prerelease suffix does not put the upper bound below the lower bound`` () =
+    let range =
+        VersionRange.Range(
+            VersionRangeBound.Including,
+            SemVer.Parse "3.2.0-stable.beta.115706",
+            SemVer.Parse "3.2.0",
+            VersionRangeBound.Including
+        )
+
+    VersionRequirement(range, PreReleaseStatus.All).FormatInNuGetSyntax()
+    |> shouldEqual "[3.2.0-stable.beta.115706,3.2.0]"
