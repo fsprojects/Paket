@@ -378,12 +378,13 @@ type VersionRequirement =
                 | Concrete name -> "-" + List.head name
                 | _ -> "-prerelease"
 
-            let normalize (v: SemVerInfo) =
-                let s =
-                    let u = v.ToString()
-                    let n = v.Normalize()
-                    if u.Length > n.Length then u else n // Do not short version since Klondike doesn't understand
+            let format (v: SemVerInfo) =
+                let u = v.ToString()
+                let n = v.Normalize()
+                if u.Length > n.Length then u else n // Do not short version since Klondike doesn't understand
 
+            let normalize (v: SemVerInfo) =
+                let s = format v
                 if s.Contains("-") then s else s + pre
 
             let str =
@@ -424,7 +425,18 @@ type VersionRequirement =
                         | VersionRangeBound.Including -> "]"
                         | VersionRangeBound.Excluding -> ")"
 
-                    sprintf "%s%s,%s%s" (getMinDelimiter fromB) (normalize from) (normalize _to) (getMaxDelimiter _toB)
+                    let lower = normalize from
+
+                    let upper =
+                        let suffixed = normalize _to
+
+                        // NuGet rejects ranges where the added suffix sorts the upper bound below the lower bound
+                        if SemVer.Parse suffixed < SemVer.Parse lower then
+                            format _to
+                        else
+                            suffixed
+
+                    sprintf "%s%s,%s%s" (getMinDelimiter fromB) lower upper (getMaxDelimiter _toB)
 
 
             match str with
