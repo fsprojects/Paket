@@ -10,16 +10,22 @@
       "state": "resolution_recommended",
       "updated_at": "2026-12-22",
       "note": "commented: fixed since 10.0.0 (a3f8d4e13); can be closed"
+    },
+    {
+      "number": 4209,
+      "state": "resolution_recommended",
+      "updated_at": "2026-12-23",
+      "note": "commented: NUGET_PACKAGES honoured since 10.0.1; can be closed"
     }
   ],
   "fixes": [
     {
       "issue": 4221,
-      "pr": null,
+      "pr": 4521,
       "branch": "repo-assist/fix-issue-4221-inverted-prerelease-range",
       "status": "open",
       "updated_at": "2026-12-22",
-      "note": "draft PR requested; QuickTest 1604 passed"
+      "note": "draft PR open"
     },
     {
       "issue": 4193,
@@ -28,9 +34,35 @@
       "status": "open",
       "updated_at": "2026-12-22",
       "note": "merged master; QuickTest passed. Build needs XDG_RUNTIME_DIR set and NuGetAudit=false"
+    },
+    {
+      "issue": 4207,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4207-digit-id-segment",
+      "status": "open",
+      "updated_at": "2026-12-23",
+      "note": "draft PR requested; QuickTest 1604 passed; repro via sibling package in local feed"
     }
   ],
-  "checks": [],
+  "checks": [
+    {
+      "area": "dependencies",
+      "checked_at": "2026-12-23",
+      "result": "audit of CLI restore: no NU19xx warnings",
+      "follow_up": null
+    }
+  ],
   "completed_actions": [],
-  "priorities": []
+  "priorities": [
+    {
+      "task": 2,
+      "item": "#4235 and #4185",
+      "note": "Investigate both"
+    },
+    {
+      "task": 2,
+      "item": "#3971",
+      "note": "Verify whether already fixed"
+    }
+  ]
 }
