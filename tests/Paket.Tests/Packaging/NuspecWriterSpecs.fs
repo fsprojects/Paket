@@ -463,3 +463,27 @@ second line</releaseNotes>
     doc.ToString()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings result)
+
+[<Test>]
+let ``should warn when repositoryUrl has no repositoryType`` () =
+    let core: CompleteCoreInfo = {
+        Id = "Paket.Core"
+        Version = SemVer.Parse "4.2" |> Some
+        Authors = [ "Michael" ]
+        Description = "A description"
+        Symbols = false
+    }
+
+    let optional = {
+        OptionalPackagingInfo.Empty with
+            RepositoryUrl = Some "https://github.com/fsprojects/Paket"
+    }
+
+    let doc, warnings =
+        TestHelpers.collectWarnings (fun () -> NupkgWriter.nuspecDoc (core, optional))
+
+    doc.ToString().Contains "<repository" |> shouldEqual false
+
+    warnings
+    |> List.exists (fun w -> w.Contains "repositoryType is missing")
+    |> shouldEqual true

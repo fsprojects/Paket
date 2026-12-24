@@ -223,6 +223,11 @@ module internal NupkgWriter =
             | _ -> ()
 
             metadataNode.Add d
+        | None, Some url ->
+            Logging.traceWarnfn
+                "repositoryUrl %s is not written to the nuspec of %s because repositoryType is missing. Set 'repositoryType git' in the template file, or the RepositoryType property of the project."
+                url
+                core.Id
         | _ -> ()
 
         (!!?) "projectUrl" optional.ProjectUrl

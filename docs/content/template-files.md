@@ -127,7 +127,7 @@ field of the same name in the `.nupkg`.
 * `licenseExpression`: More info on what you can specify: <https://docs.microsoft.com/de-de/nuget/reference/nuspec#license>  
 * `licenseUrl` (deprecated by NuGet)
 * `repositoryType`
-* `repositoryUrl`
+* `repositoryUrl` (requires `repositoryType`, as `git`)
 * `repositoryBranch` (requires `repositoryUrl` + Nuget 4.7+)
 * `repositoryCommit` (requires `repositoryUrl` + Nuget 4.7+)
 * `copyright`
