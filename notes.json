@@ -1,7 +1,7 @@
 {
   "version": 1,
   "cursors": {
-    "labelling_after": 4022,
+    "labelling_after": 4023,
     "investigation_after": null
   },
   "issues": [
@@ -16,6 +16,24 @@
       "state": "resolution_recommended",
       "updated_at": "2026-12-23",
       "note": "commented: NUGET_PACKAGES honoured since 10.0.1; can be closed"
+    },
+    {
+      "number": 4251,
+      "state": "resolution_recommended",
+      "updated_at": "2026-12-24",
+      "note": "commented: fixed in 12.0.0 by #4421; unreproduced on Nix"
+    },
+    {
+      "number": 3971,
+      "state": "resolution_recommended",
+      "updated_at": "2026-12-24",
+      "note": "commented: commenters confirmed fixed in 2022"
+    },
+    {
+      "number": 4235,
+      "state": "commented",
+      "updated_at": "2026-12-24",
+      "note": "commented simplify: never workaround; default behaviour is a maintainer decision"
     }
   ],
   "fixes": [
@@ -37,11 +55,19 @@
     },
     {
       "issue": 4207,
-      "pr": null,
+      "pr": 4524,
       "branch": "repo-assist/fix-issue-4207-digit-id-segment",
       "status": "open",
       "updated_at": "2026-12-23",
-      "note": "draft PR requested; QuickTest 1604 passed; repro via sibling package in local feed"
+      "note": "draft PR #4524 open"
+    },
+    {
+      "issue": 4100,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4100-repository-url-warning",
+      "status": "open",
+      "updated_at": "2026-12-24",
+      "note": "draft PR requested; warning only; QuickTest 1604 passed"
     }
   ],
   "checks": [
@@ -56,13 +82,8 @@
   "priorities": [
     {
       "task": 2,
-      "item": "#4235 and #4185",
-      "note": "Investigate both"
-    },
-    {
-      "task": 2,
-      "item": "#3971",
-      "note": "Verify whether already fixed"
+      "item": "#4185",
+      "note": "Investigate convert-from-nuget developmentDependency"
     }
   ]
 }
