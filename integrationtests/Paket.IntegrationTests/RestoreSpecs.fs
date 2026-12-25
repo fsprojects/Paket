@@ -455,3 +455,61 @@ let ``Restore excludes the assets of each setting of a package that has several`
     // In a design-time build, they come from the paket.props of the restore
     packageReferenceMetadata "ExcludeAssets" "test.csproj -p:DesignTimeBuild=true" wd
     |> shouldEqual ("true", excludeAssets)
+
+/// The full path of each item of the item types, as the evaluation of the project gives them
+let private evaluatedItems (itemTypes: string list) project projectDir =
+    let getItems = itemTypes |> List.map (sprintf "-getItem:%s") |> String.concat " "
+
+    let output =
+        directDotnet true (sprintf "msbuild %s %s" project getItems) projectDir
+        |> Seq.map OutputMsg.getMessage
+        |> String.concat Environment.NewLine
+
+    use result = Text.Json.JsonDocument.Parse output
+    let items = result.RootElement.GetProperty("Items")
+
+    [
+        for itemType in itemTypes ->
+            itemType,
+            [
+                for item in items.GetProperty(itemType).EnumerateArray() -> item.GetProperty("FullPath").GetString()
+            ]
+    ]
+
+// project.csproj is at the root of the scenario, next to its own Own.cs and to the packages folder where Paket extracts
+// SourceFileTest.Package, whose targets add its SourceFileTest.cs to the compilation from the NuGet cache
+[<Test>]
+let ``#4291 build of a project next to the packages folder takes no item from it`` () =
+    let scenario = "i004291-packages-folder-in-project"
+    use __ = prepareSdk scenario
+    let wd = scenarioTempPath scenario
+    let packagesFolder = (wd @@ "packages") + string Path.DirectorySeparatorChar
+
+    directDotnet true "build project.csproj" wd |> ignore
+
+    // The file is in the packages folder, so that the checks below can't pass for nothing
+    File.Exists(packagesFolder @@ "SourceFileTest.Package" @@ "build" @@ "SourceFileTest.cs")
+    |> shouldEqual true
+
+    let items = evaluatedItems [ "Compile"; "None" ] "project.csproj" wd
+
+    // The project keeps its own files: the checks below would also pass if its whole folder was excluded
+    let itemsOf itemType =
+        items |> List.find (fun (t, _) -> t = itemType) |> snd
+
+    itemsOf "Compile" |> shouldContain (wd @@ "Own.cs")
+    itemsOf "None" |> shouldContain (wd @@ "paket.dependencies")
+
+    [
+        for itemType, paths in items do
+            for path in paths do
+                if path.StartsWith packagesFolder then
+                    itemType, path
+    ]
+    |> shouldEqual []
+
+    // SourceFileTest.cs is compiled once, from the NuGet cache by the targets of the package
+    itemsOf "Compile"
+    |> List.filter (fun p -> Path.GetFileName p = "SourceFileTest.cs")
+    |> List.length
+    |> shouldEqual 1
