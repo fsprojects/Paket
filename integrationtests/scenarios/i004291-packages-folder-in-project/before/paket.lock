@@ -1,0 +1,4 @@
+RESTRICTION: == net10.0
+NUGET
+  remote: nuget_repo
+    SourceFileTest.Package (1.0.0)
