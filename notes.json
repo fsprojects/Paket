@@ -1,8 +1,8 @@
 {
   "version": 1,
   "cursors": {
-    "labelling_after": 4023,
-    "investigation_after": null
+    "labelling_after": 3978,
+    "investigation_after": 4002
   },
   "issues": [
     {
@@ -34,6 +34,18 @@
       "state": "commented",
       "updated_at": "2026-12-24",
       "note": "commented simplify: never workaround; default behaviour is a maintainer decision"
+    },
+    {
+      "number": 4002,
+      "state": "resolution_recommended",
+      "updated_at": "2026-12-25",
+      "note": "commented: references gone from master"
+    },
+    {
+      "number": 4086,
+      "state": "resolution_recommended",
+      "updated_at": "2026-12-25",
+      "note": "commented: V3 lowercasing in place"
     }
   ],
   "fixes": [
@@ -63,11 +75,19 @@
     },
     {
       "issue": 4100,
-      "pr": null,
+      "pr": 4525,
       "branch": "repo-assist/fix-issue-4100-repository-url-warning",
       "status": "open",
       "updated_at": "2026-12-24",
-      "note": "draft PR requested; warning only; QuickTest 1604 passed"
+      "note": "draft PR #4525 open"
+    },
+    {
+      "issue": 4116,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4116-clear-cache-keeps-running-tool",
+      "status": "open",
+      "updated_at": "2026-12-25",
+      "note": "draft PR requested; QuickTest 1606 passed"
     }
   ],
   "checks": [
@@ -84,6 +104,11 @@
       "task": 2,
       "item": "#4185",
       "note": "Investigate convert-from-nuget developmentDependency"
+    },
+    {
+      "task": 3,
+      "item": "#4024",
+      "note": "platform warning for build/config editorconfig in InstallModel.fs"
     }
   ]
 }
