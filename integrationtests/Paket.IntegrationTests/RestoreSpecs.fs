@@ -513,3 +513,14 @@ let ``#4291 build of a project next to the packages folder takes no item from it
     |> List.filter (fun p -> Path.GetFileName p = "SourceFileTest.cs")
     |> List.length
     |> shouldEqual 1
+
+// Library.csproj is in the packages folder, as in a repository that keeps its projects in a folder named packages,
+// with storage: none
+[<Test>]
+let ``#4291 a project in the packages folder keeps its own source files`` () =
+    let scenario = "i004291-project-in-packages-folder"
+    use __ = prepareSdk scenario
+    let wd = scenarioTempPath scenario @@ "packages" @@ "Library"
+
+    evaluatedItems [ "Compile" ] "Library.csproj" wd
+    |> shouldEqual [ "Compile", [ wd @@ "Library.cs" ] ]
