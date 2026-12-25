@@ -535,3 +535,27 @@ let ``isDirectoryLink should keep the separators of a root`` () =
         Assert.Ignore "A path made of separators is a root only on Unix"
 
     SymlinkUtils.isDirectoryLink "//" |> shouldEqual false
+
+[<Test>]
+let ``emptyDirExcept should delete everything but the kept folder`` () =
+    let root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString "N")
+
+    let file (parts: string list) =
+        Path.Combine(Array.ofList (root :: parts))
+
+    let kept = file [ "paket"; "1.0.0"; "paket.dll" ]
+    let otherVersion = file [ "paket"; "0.9.0"; "paket.dll" ]
+    let otherPackage = file [ "argu"; "1.0.0"; "argu.dll" ]
+
+    try
+        for path in [ kept; otherVersion; otherPackage ] do
+            Directory.CreateDirectory(Path.GetDirectoryName(path: string)) |> ignore
+            File.WriteAllText(path, "")
+
+        emptyDirExcept (Some(DirectoryInfo(file [ "paket"; "1.0.0" ]))) (DirectoryInfo root)
+
+        File.Exists kept |> shouldEqual true
+        Directory.Exists(file [ "paket"; "0.9.0" ]) |> shouldEqual false
+        Directory.Exists(file [ "argu" ]) |> shouldEqual false
+    finally
+        Directory.Delete(root, true)

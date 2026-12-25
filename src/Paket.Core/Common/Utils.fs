@@ -206,25 +206,37 @@ let createDir path =
     with _ ->
         DirectoryCreateError path |> Error
 
-let rec emptyDir (dirInfo: DirectoryInfo) =
+/// Empties a directory, but leaves the directory keep (somewhere below dirInfo), if any, untouched.
+let rec emptyDirExcept (keep: DirectoryInfo option) (dirInfo: DirectoryInfo) =
     if dirInfo.Exists then
         for fileInfo in dirInfo.GetFiles() do
             fileInfo.Attributes <- FileAttributes.Normal
             fileInfo.Delete()
 
         for childInfo in dirInfo.GetDirectories() do
-            try
-                Directory.Delete(childInfo.FullName, true)
-            with _ ->
-                deleteDir childInfo
+            let child = childInfo.FullName
+
+            match keep with
+            | Some keep when keep.FullName.Equals(child, StringComparison.OrdinalIgnoreCase) -> ()
+            | Some keep when
+                keep.FullName.StartsWith(child + string Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                ->
+                emptyDirExcept (Some keep) childInfo
+            | _ ->
+                try
+                    Directory.Delete(child, true)
+                with _ ->
+                    deleteDir childInfo
 
         dirInfo.Attributes <- FileAttributes.Normal
 
 and deleteDir (dirInfo: DirectoryInfo) =
     if dirInfo.Exists then
-        emptyDir dirInfo
+        emptyDirExcept None dirInfo
 
         dirInfo.Delete()
+
+let emptyDir dirInfo = emptyDirExcept None dirInfo
 
 /// Cleans a directory by deleting it and recreating it.
 let CleanDir path =
