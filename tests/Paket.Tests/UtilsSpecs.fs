@@ -536,6 +536,58 @@ let ``isDirectoryLink should keep the separators of a root`` () =
 
     SymlinkUtils.isDirectoryLink "//" |> shouldEqual false
 
+let private createToolAssembly (packagesFolder: string) =
+    let path =
+        Path.Combine(packagesFolder, "paket", "1.0.0", "tools", "net10.0", "any", "paket.dll")
+
+    Directory.CreateDirectory(Path.GetDirectoryName path) |> ignore
+    File.WriteAllText(path, "")
+    path
+
+[<Test>]
+let ``tryFindContainingPackageFolder should find the id and version folder`` () =
+    TestHelpers.withTempDir (fun root ->
+        createToolAssembly root
+        |> tryFindContainingPackageFolder root
+        |> Option.map (fun d -> d.FullName)
+        |> shouldEqual (Some(Path.Combine(root, "paket", "1.0.0")))
+    )
+
+[<Test>]
+let ``tryFindContainingPackageFolder should ignore files outside the packages folder`` () =
+    TestHelpers.withTempDir (fun root ->
+        let packages = Path.Combine(root, "packages")
+        createToolAssembly packages |> ignore
+        let other = Path.Combine(root, "other", "paket.dll")
+        Directory.CreateDirectory(Path.GetDirectoryName other) |> ignore
+        File.WriteAllText(other, "")
+
+        for path in [ other; "" ] do
+            tryFindContainingPackageFolder packages path
+            |> Option.isNone
+            |> shouldEqual true
+    )
+
+[<Test>]
+let ``the running tool should be kept when a parent of the packages folder is a link`` () =
+    TestHelpers.withTempDir (fun root ->
+        let target = Path.Combine(root, "target")
+        let assembly = createToolAssembly (Path.Combine(target, "packages"))
+        let other = Path.Combine(target, "packages", "argu")
+        Directory.CreateDirectory other |> ignore
+        let link = Path.Combine(root, "link")
+        TestHelpers.createDirectoryLinkOrIgnore link target
+        let packages = Path.Combine(link, "packages")
+
+        // .NET gives the location of an assembly with its links resolved
+        let kept = tryFindContainingPackageFolder packages assembly
+        emptyDirExcept kept (DirectoryInfo packages)
+
+        kept.IsSome |> shouldEqual true
+        File.Exists assembly |> shouldEqual true
+        Directory.Exists other |> shouldEqual false
+    )
+
 [<Test>]
 let ``emptyDirExcept should delete everything but the kept folder`` () =
     let root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString "N")

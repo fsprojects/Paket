@@ -238,6 +238,33 @@ and deleteDir (dirInfo: DirectoryInfo) =
 
 let emptyDir dirInfo = emptyDirExcept None dirInfo
 
+/// The `id/version` folder below packagesFolder of the package that contains the file, if any.
+/// Looks for the end of filePath below packagesFolder instead of comparing their roots: .NET resolves the links in
+/// the location of an assembly, while packagesFolder can go through one.
+let tryFindContainingPackageFolder (packagesFolder: string) (filePath: string) =
+    let rec find (versionFolder: DirectoryInfo) =
+        // The root of the file system is not a package id: Path.Combine would drop packagesFolder for it
+        if
+            isNull versionFolder
+            || isNull versionFolder.Parent
+            || isNull versionFolder.Parent.Parent
+        then
+            None
+        else
+            let candidate =
+                Path.Combine(packagesFolder, versionFolder.Parent.Name, versionFolder.Name)
+
+            if File.Exists(Path.Combine(candidate, Path.GetRelativePath(versionFolder.FullName, filePath))) then
+                Some(DirectoryInfo candidate)
+            else
+                find versionFolder.Parent
+
+    // Assembly.Location is empty for assemblies loaded from memory
+    if String.IsNullOrEmpty filePath then
+        None
+    else
+        find (FileInfo(filePath).Directory)
+
 /// Cleans a directory by deleting it and recreating it.
 let CleanDir path =
     let di = DirectoryInfo path

@@ -23,7 +23,7 @@ type Dependencies(dependenciesFileName: string) =
         )
         |> Seq.toList
 
-    /// Clears the NuGet cache
+    /// Clears the NuGet cache, except for the package that Paket runs from when it is a .NET tool of the global packages folder
     static member ClearCache(?clearLocalCache) =
         let emptyDir path =
             tracefn "  - %s" path
@@ -41,7 +41,17 @@ type Dependencies(dependenciesFileName: string) =
                         false
                 )
 
-        emptyDir Constants.UserNuGetPackagesFolder
+        // Paket installed as a dotnet tool runs from the global packages folder
+        match
+            tryFindContainingPackageFolder
+                Constants.UserNuGetPackagesFolder
+                (System.Reflection.Assembly.GetExecutingAssembly().Location)
+        with
+        | Some runningPackage ->
+            tracefn "  - %s (keeping %s)" Constants.UserNuGetPackagesFolder runningPackage.FullName
+            emptyDirExcept (Some runningPackage) (DirectoryInfo Constants.UserNuGetPackagesFolder)
+        | None -> emptyDir Constants.UserNuGetPackagesFolder
+
         emptyDir Constants.NuGetCacheFolder
         emptyDir Constants.GitRepoCacheFolder
 
