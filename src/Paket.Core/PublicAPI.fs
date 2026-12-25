@@ -42,11 +42,9 @@ type Dependencies(dependenciesFileName: string) =
                 )
 
         // Paket installed as a dotnet tool runs from the global packages folder
-        match
-            tryFindContainingPackageFolder
-                Constants.UserNuGetPackagesFolder
-                (System.Reflection.Assembly.GetExecutingAssembly().Location)
-        with
+        let paketAssembly = System.Reflection.Assembly.GetExecutingAssembly().Location
+
+        match tryFindContainingPackageFolder Constants.UserNuGetPackagesFolder paketAssembly with
         | Some runningPackage ->
             tracefn "  - %s (keeping %s)" Constants.UserNuGetPackagesFolder runningPackage.FullName
             emptyDirExcept (Some runningPackage) (DirectoryInfo Constants.UserNuGetPackagesFolder)
