@@ -357,7 +357,7 @@
                         bindingRedirects
                       </b>
                       :
-                      <code><span><a href="https://fsprojects.github.io/Paket/reference/paket-projectfile.html">ProjectFile</a>&#32;->&#32;'a</span></code>
+                      <code><span><a href="https://fsprojects.github.io/Paket/reference/paket-projectfile.html">ProjectFile</a>&#32;->&#32;bool&#32;->&#32;'a</span></code>
                     </span>
                     <br/>
                   </ul>
@@ -375,7 +375,8 @@
                 <div class="fsdocs-summary">
                   <div class="fsdocs-summary-contents">
                     <p class="fsdocs-summary">
-                       Applies a set of binding redirects to all .config files in a specific folder.
+                       Applies a set of binding redirects to all .config files in a specific folder. bindingRedirects gets the project
+ and whether its redirects can be written: into its config file, or into a new one with createNewBindingFiles.
                     </p>
                   </div>
                   <div class="icon-button-row">
@@ -437,7 +438,7 @@
                     bindingRedirects
                   </span>
                   :
-                  <code><span><a href="https://fsprojects.github.io/Paket/reference/paket-projectfile.html">ProjectFile</a>&#32;->&#32;'a</span></code>
+                  <code><span><a href="https://fsprojects.github.io/Paket/reference/paket-projectfile.html">ProjectFile</a>&#32;->&#32;bool&#32;->&#32;'a</span></code>
                 </dt>
                 <dd class="fsdocs-param-docs"></dd>
               </dl>
