@@ -2,33 +2,9 @@
   "version": 1,
   "cursors": {
     "labelling_after": 3978,
-    "investigation_after": 4002
+    "investigation_after": 4101
   },
   "issues": [
-    {
-      "number": 4017,
-      "state": "resolution_recommended",
-      "updated_at": "2026-12-22",
-      "note": "commented: fixed since 10.0.0 (a3f8d4e13); can be closed"
-    },
-    {
-      "number": 4209,
-      "state": "resolution_recommended",
-      "updated_at": "2026-12-23",
-      "note": "commented: NUGET_PACKAGES honoured since 10.0.1; can be closed"
-    },
-    {
-      "number": 4251,
-      "state": "resolution_recommended",
-      "updated_at": "2026-12-24",
-      "note": "commented: fixed in 12.0.0 by #4421; unreproduced on Nix"
-    },
-    {
-      "number": 3971,
-      "state": "resolution_recommended",
-      "updated_at": "2026-12-24",
-      "note": "commented: commenters confirmed fixed in 2022"
-    },
     {
       "number": 4235,
       "state": "commented",
@@ -36,16 +12,10 @@
       "note": "commented simplify: never workaround; default behaviour is a maintainer decision"
     },
     {
-      "number": 4002,
-      "state": "resolution_recommended",
-      "updated_at": "2026-12-25",
-      "note": "commented: references gone from master"
-    },
-    {
-      "number": 4086,
-      "state": "resolution_recommended",
-      "updated_at": "2026-12-25",
-      "note": "commented: V3 lowercasing in place"
+      "number": 4024,
+      "state": "commented",
+      "updated_at": "2026-12-26",
+      "note": "explained cause in InstallModel tfm scan"
     }
   ],
   "fixes": [
@@ -83,11 +53,19 @@
     },
     {
       "issue": 4116,
-      "pr": null,
+      "pr": 4526,
       "branch": "repo-assist/fix-issue-4116-clear-cache-keeps-running-tool",
       "status": "open",
       "updated_at": "2026-12-25",
-      "note": "draft PR requested; QuickTest 1606 passed"
+      "note": "PR #4526 open"
+    },
+    {
+      "issue": 4101,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4101-lowercase-user-folder",
+      "status": "open",
+      "updated_at": "2026-12-26",
+      "note": "draft PR requested; QuickTest 1604 passed"
     }
   ],
   "checks": [
