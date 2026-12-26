@@ -1,5 +1,7 @@
 #### Unreleased
 
+* fix: Use lowercase prerelease versions in NuGet user cache paths, which failed on case-sensitive file systems - https://github.com/fsprojects/Paket/issues/4101
+
 #### 12.0.3
 
 * perf: Faster `paket install` with binding redirects: Paket reads no assembly for a project that can't get a redirect, without a package with `redirects: on` or `redirects: force`, as by default, or without an `app.config` or `web.config` to write them to, reads each assembly once per install, and walks the project references once per group: about 1.2 seconds instead of 6.5 for 120 `net8.0` projects that reference a library with 50 packages, and 3.2 seconds instead of 12.3 for 150 `net48` projects with `redirects: on`

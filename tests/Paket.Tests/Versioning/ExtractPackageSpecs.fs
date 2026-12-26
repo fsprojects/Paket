@@ -27,3 +27,17 @@ let ``should report blocked download`` () =
     with exn ->
         exn.Message
     |> fun error -> error.Contains("firewall") |> shouldEqual true
+
+[<Test>]
+let ``should use lowercase prerelease versions in NuGet cache paths like NuGet does`` () =
+    let name = PackageName "Contoso.Lib"
+    let version = SemVer.Parse "0.1.0-Xyz.1"
+    let folder = NuGetCache.GetTargetUserFolder name version
+
+    Path.GetFileName folder |> shouldEqual "0.1.0-xyz.1"
+
+    NuGetCache.GetTargetUserNupkg name version
+    |> shouldEqual (Path.Combine(folder, "contoso.lib.0.1.0-xyz.1.nupkg"))
+
+    Path.GetFileName(NuGetCache.GetTargetUserToolsFolder name version)
+    |> shouldEqual "0.1.0-xyz.1"
