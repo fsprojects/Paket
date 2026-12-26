@@ -180,8 +180,11 @@ let getCacheFiles force cacheVersion nugetURL (packageName: PackageName) (versio
 let GetLicenseFileName (packageName: PackageName) (version: SemVerInfo) =
     packageName.CompareString + "." + version.Normalize() + ".license.html"
 
+/// NuGet lowercases ids and versions in its caches, which matters on case-sensitive file systems
+let private cacheVersionString (version: SemVerInfo) = version.Normalize().ToLowerInvariant()
+
 let GetPackageFileName (packageName: PackageName) (version: SemVerInfo) =
-    packageName.CompareString + "." + version.Normalize() + ".nupkg"
+    packageName.CompareString + "." + cacheVersionString version + ".nupkg"
 
 let inline isExtracted (directory: DirectoryInfo) (packageName: PackageName) (version: SemVerInfo) =
     let inDir f = Path.Combine(directory.FullName, f)
@@ -263,7 +266,9 @@ let rec private cleanup (dir: DirectoryInfo) =
 
 
 let GetTargetUserFolder (packageName: PackageName) (version: SemVerInfo) =
-    DirectoryInfo(Path.Combine(Constants.UserNuGetPackagesFolder, packageName.CompareString, version.Normalize()))
+    DirectoryInfo(
+        Path.Combine(Constants.UserNuGetPackagesFolder, packageName.CompareString, cacheVersionString version)
+    )
         .FullName
 
 let GetTargetUserNupkg (packageName: PackageName) (version: SemVerInfo) =
@@ -273,7 +278,7 @@ let GetTargetUserNupkg (packageName: PackageName) (version: SemVerInfo) =
 
 let GetTargetUserToolsFolder (packageName: PackageName) (version: SemVerInfo) =
     DirectoryInfo(
-        Path.Combine(Constants.UserNuGetPackagesFolder, ".tools", packageName.CompareString, version.Normalize())
+        Path.Combine(Constants.UserNuGetPackagesFolder, ".tools", packageName.CompareString, cacheVersionString version)
     )
         .FullName
 
@@ -323,7 +328,7 @@ let TryGetFallbackNupkg (packageName: PackageName) (version: SemVerInfo) =
         let normalizedNupkgName = GetPackageFileName packageName version
 
         let fallbackFile =
-            Path.Combine(folder, packageName.CompareString, version.Normalize(), normalizedNupkgName)
+            Path.Combine(folder, packageName.CompareString, cacheVersionString version, normalizedNupkgName)
             |> FileInfo
 
         if fallbackFile.Exists && fallbackFile.Length > 0L then
