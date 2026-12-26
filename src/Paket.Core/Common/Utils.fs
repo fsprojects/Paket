@@ -206,25 +206,64 @@ let createDir path =
     with _ ->
         DirectoryCreateError path |> Error
 
-let rec emptyDir (dirInfo: DirectoryInfo) =
+/// Empties a directory, but leaves the directory keep (somewhere below dirInfo), if any, untouched.
+let rec emptyDirExcept (keep: DirectoryInfo option) (dirInfo: DirectoryInfo) =
     if dirInfo.Exists then
         for fileInfo in dirInfo.GetFiles() do
             fileInfo.Attributes <- FileAttributes.Normal
             fileInfo.Delete()
 
         for childInfo in dirInfo.GetDirectories() do
-            try
-                Directory.Delete(childInfo.FullName, true)
-            with _ ->
-                deleteDir childInfo
+            let child = childInfo.FullName
+
+            match keep with
+            | Some keep when keep.FullName.Equals(child, StringComparison.OrdinalIgnoreCase) -> ()
+            | Some keep when
+                keep.FullName.StartsWith(child + string Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                ->
+                emptyDirExcept (Some keep) childInfo
+            | _ ->
+                try
+                    Directory.Delete(child, true)
+                with _ ->
+                    deleteDir childInfo
 
         dirInfo.Attributes <- FileAttributes.Normal
 
 and deleteDir (dirInfo: DirectoryInfo) =
     if dirInfo.Exists then
-        emptyDir dirInfo
+        emptyDirExcept None dirInfo
 
         dirInfo.Delete()
+
+let emptyDir dirInfo = emptyDirExcept None dirInfo
+
+/// The `id/version` folder below packagesFolder of the package that contains the file, if any.
+/// Looks for the end of filePath below packagesFolder instead of comparing their roots: .NET resolves the links in
+/// the location of an assembly, while packagesFolder can go through one.
+let tryFindContainingPackageFolder (packagesFolder: string) (filePath: string) =
+    let rec find (versionFolder: DirectoryInfo) =
+        // The root of the file system is not a package id: Path.Combine would drop packagesFolder for it
+        if
+            isNull versionFolder
+            || isNull versionFolder.Parent
+            || isNull versionFolder.Parent.Parent
+        then
+            None
+        else
+            let candidate =
+                Path.Combine(packagesFolder, versionFolder.Parent.Name, versionFolder.Name)
+
+            if File.Exists(Path.Combine(candidate, Path.GetRelativePath(versionFolder.FullName, filePath))) then
+                Some(DirectoryInfo candidate)
+            else
+                find versionFolder.Parent
+
+    // Assembly.Location is empty for assemblies loaded from memory
+    if String.IsNullOrEmpty filePath then
+        None
+    else
+        find (FileInfo(filePath).Directory)
 
 /// Cleans a directory by deleting it and recreating it.
 let CleanDir path =
