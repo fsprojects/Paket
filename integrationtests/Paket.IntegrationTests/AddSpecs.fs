@@ -29,6 +29,27 @@ let ``#320 paket add clitool`` () =
     |> shouldEqual Paket.Requirements.PackageRequirementKind.DotnetCliTool
 
 [<Test>]
+let ``#4117 paket add does not pick a project from a subfolder`` () =
+    let scenario = "i004117-add-without-project"
+    use __ = paket "add Argu --version 1.2.3 --no-resolve" scenario |> fst
+
+    for project in [ "First"; "Second" ] do
+        File.Exists(Path.Combine(scenarioTempPath scenario, project, "paket.references"))
+        |> shouldEqual false
+
+[<Test>]
+let ``#4117 paket add uses the project of the current folder`` () =
+    let scenario = "i004117-add-without-project"
+    use __ = prepare scenario
+    let folder = Path.Combine(scenarioTempPath scenario, "Second")
+    directPaketInPath "add Argu --version 1.2.3 --no-resolve" folder |> ignore
+
+    File.Exists(Path.Combine(folder, "paket.references")) |> shouldEqual true
+
+    File.Exists(Path.Combine(scenarioTempPath scenario, "First", "paket.references"))
+    |> shouldEqual false
+
+[<Test>]
 let ``#321 paket add nuget is the default`` () =
     let scenario = "i000321-add-nuget"
     use __ = paket "add Argu --version 1.2.3 --no-resolve" scenario |> fst

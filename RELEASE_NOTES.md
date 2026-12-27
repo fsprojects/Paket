@@ -1,6 +1,7 @@
 #### Unreleased
 
 * fix: keep the running Paket tool when `clear-cache` empties the global packages folder - https://github.com/fsprojects/Paket/issues/4116
+* fix: `paket add --interactive` asks for every project instead of adding to the first one, and `paket add` without `--project` no longer picks a project from a subfolder - https://github.com/fsprojects/Paket/issues/4117
 
 #### 12.0.3
 
