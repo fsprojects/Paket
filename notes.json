@@ -2,7 +2,7 @@
   "version": 1,
   "cursors": {
     "labelling_after": 3978,
-    "investigation_after": 4101
+    "investigation_after": 4154
   },
   "issues": [
     {
@@ -16,6 +16,12 @@
       "state": "commented",
       "updated_at": "2026-12-26",
       "note": "explained cause in InstallModel tfm scan"
+    },
+    {
+      "number": 4154,
+      "state": "commented",
+      "updated_at": "2026-12-27",
+      "note": "verified fixed on master; suggested closing"
     }
   ],
   "fixes": [
@@ -52,27 +58,27 @@
       "note": "draft PR #4525 open"
     },
     {
-      "issue": 4116,
-      "pr": 4526,
-      "branch": "repo-assist/fix-issue-4116-clear-cache-keeps-running-tool",
-      "status": "open",
-      "updated_at": "2026-12-25",
-      "note": "PR #4526 open"
-    },
-    {
       "issue": 4101,
-      "pr": null,
+      "pr": 4528,
       "branch": "repo-assist/fix-issue-4101-lowercase-user-folder",
       "status": "open",
       "updated_at": "2026-12-26",
-      "note": "draft PR requested; QuickTest 1604 passed"
+      "note": "draft PR #4528 open"
+    },
+    {
+      "issue": 4117,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4117-add-interactive",
+      "status": "open",
+      "updated_at": "2026-12-27",
+      "note": "draft PR requested; QuickTest 1607, AddSpecs 5 passed"
     }
   ],
   "checks": [
     {
       "area": "dependencies",
-      "checked_at": "2026-12-23",
-      "result": "audit of CLI restore: no NU19xx warnings",
+      "checked_at": "2026-12-27",
+      "result": "dotnet list --vulnerable: none in Paket.Core and FSharp.DependencyManager.Paket",
       "follow_up": null
     }
   ],
