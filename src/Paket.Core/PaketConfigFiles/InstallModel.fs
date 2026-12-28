@@ -743,9 +743,21 @@ module InstallModel =
             )
         )
 
+    // Some packages keep other files next to their framework folders, as build/config/*.editorconfig.
+    let private isOtherBuildFile (p: UnparsedPackageFile) =
+        match p.PathWithinPackage.Split([| '/'; '\\' |]) with
+        | [| _; folder; file |] ->
+            not (String.endsWithIgnoreCase ".props" file)
+            && not (String.endsWithIgnoreCase ".targets" file)
+            && (PlatformMatching.extractPlatforms false folder).IsNone
+        | _ -> false
+
     let getFrameworkDependentMsbuildFile (p: UnparsedPackageFile) =
-        (trySscanf "build/%A{tfm}/%A{noSeperator}" p: (Tfm * string) option)
-        |> Option.map (fun (l, _) -> { Path = l; File = p; Runtime = None })
+        if isOtherBuildFile p then
+            None
+        else
+            (trySscanf "build/%A{tfm}/%A{noSeperator}" p: (Tfm * string) option)
+            |> Option.map (fun (l, _) -> { Path = l; File = p; Runtime = None })
 
     // Build up InstallModel
 
