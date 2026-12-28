@@ -2,7 +2,7 @@
   "version": 1,
   "cursors": {
     "labelling_after": 3978,
-    "investigation_after": 4154
+    "investigation_after": 4150
   },
   "issues": [
     {
@@ -12,16 +12,16 @@
       "note": "commented simplify: never workaround; default behaviour is a maintainer decision"
     },
     {
-      "number": 4024,
-      "state": "commented",
-      "updated_at": "2026-12-26",
-      "note": "explained cause in InstallModel tfm scan"
-    },
-    {
       "number": 4154,
       "state": "commented",
       "updated_at": "2026-12-27",
       "note": "verified fixed on master; suggested closing"
+    },
+    {
+      "number": 4150,
+      "state": "commented",
+      "updated_at": "2026-12-28",
+      "note": "fixed since 11.0.1; asked reporter to confirm"
     }
   ],
   "fixes": [
@@ -67,11 +67,19 @@
     },
     {
       "issue": 4117,
-      "pr": null,
+      "pr": 4529,
       "branch": "repo-assist/fix-issue-4117-add-interactive",
       "status": "open",
       "updated_at": "2026-12-27",
-      "note": "draft PR requested; QuickTest 1607, AddSpecs 5 passed"
+      "note": "draft PR #4529 open"
+    },
+    {
+      "issue": 4024,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4024-config-folder-warning",
+      "status": "open",
+      "updated_at": "2026-12-28",
+      "note": "draft PR requested; QuickTest 1609 passed"
     }
   ],
   "checks": [
@@ -91,8 +99,8 @@
     },
     {
       "task": 3,
-      "item": "#4024",
-      "note": "platform warning for build/config editorconfig in InstallModel.fs"
+      "item": "#4073",
+      "note": "build/native targets imported for managed projects"
     }
   ]
 }
