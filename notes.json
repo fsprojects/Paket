@@ -2,7 +2,7 @@
   "version": 1,
   "cursors": {
     "labelling_after": 3978,
-    "investigation_after": 4150
+    "investigation_after": 4185
   },
   "issues": [
     {
@@ -22,6 +22,12 @@
       "state": "commented",
       "updated_at": "2026-12-28",
       "note": "fixed since 11.0.1; asked reporter to confirm"
+    },
+    {
+      "number": 4185,
+      "state": "commented",
+      "updated_at": "2026-12-29",
+      "note": "no dev-dependency concept; pointed to excludeddependencies; asked for use case"
     }
   ],
   "fixes": [
@@ -75,10 +81,18 @@
     },
     {
       "issue": 4024,
-      "pr": null,
+      "pr": 4530,
       "branch": "repo-assist/fix-issue-4024-config-folder-warning",
       "status": "open",
       "updated_at": "2026-12-28",
+      "note": "draft PR #4530 open"
+    },
+    {
+      "issue": 4073,
+      "pr": null,
+      "branch": "repo-assist/fix-issue-4073-native-build-targets",
+      "status": "open",
+      "updated_at": "2026-12-29",
       "note": "draft PR requested; QuickTest 1609 passed"
     }
   ],
@@ -88,19 +102,14 @@
       "checked_at": "2026-12-27",
       "result": "dotnet list --vulnerable: none in Paket.Core and FSharp.DependencyManager.Paket",
       "follow_up": null
+    },
+    {
+      "area": "code",
+      "checked_at": "2026-12-29",
+      "result": "no separate improvement PR: one-PR limit used by #4073",
+      "follow_up": null
     }
   ],
   "completed_actions": [],
-  "priorities": [
-    {
-      "task": 2,
-      "item": "#4185",
-      "note": "Investigate convert-from-nuget developmentDependency"
-    },
-    {
-      "task": 3,
-      "item": "#4073",
-      "note": "build/native targets imported for managed projects"
-    }
-  ]
+  "priorities": []
 }
