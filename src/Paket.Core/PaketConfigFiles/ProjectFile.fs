@@ -1125,7 +1125,15 @@ module ProjectFile =
                         whenNode
                     )
 
-                for node in nodes do
+                // Unconditional build/native targets would shadow all later When nodes,
+                // so managed projects only use them as a fallback (#4073).
+                let isShadowing (lib: FrameworkFolder<MsBuildFile Set>) =
+                    project.Language <> ProjectLanguage.CPP
+                    && match List.ofSeq lib.Targets with
+                       | [ TargetProfile.SinglePlatform(Native(NoBuildMode, NoPlatform, _)) ] -> true
+                       | _ -> false
+
+                for _, node in List.zip frameworkSpecificTargets nodes |> List.sortBy (fst >> isShadowing) do
                     propertyChooseNode.AppendChild node |> ignore
 
                 (frameworkSpecificTargetsFileConditions

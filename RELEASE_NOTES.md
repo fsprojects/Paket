@@ -1,6 +1,7 @@
 #### Unreleased
 
 * fix: keep the running Paket tool when `clear-cache` empties the global packages folder - https://github.com/fsprojects/Paket/issues/4116
+* fix: build/native targets no longer hide framework-specific build targets in non-C++ projects - https://github.com/fsprojects/Paket/issues/4073
 
 #### 12.0.3
 
