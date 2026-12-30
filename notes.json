@@ -1,8 +1,8 @@
 {
   "version": 1,
   "cursors": {
-    "labelling_after": 3978,
-    "investigation_after": 4185
+    "labelling_after": 4045,
+    "investigation_after": 4189
   },
   "issues": [
     {
@@ -28,6 +28,18 @@
       "state": "commented",
       "updated_at": "2026-12-29",
       "note": "no dev-dependency concept; pointed to excludeddependencies; asked for use case"
+    },
+    {
+      "number": 4188,
+      "state": "commented",
+      "updated_at": "2026-12-30",
+      "note": "likely fixed in 12.0.0 (5b731a983); suggested trying 12"
+    },
+    {
+      "number": 4189,
+      "state": "commented",
+      "updated_at": "2026-12-30",
+      "note": "suggested strategy: min for transitive 7.x upgrade; not reproduced"
     }
   ],
   "fixes": [
@@ -66,10 +78,10 @@
     {
       "issue": 4101,
       "pr": 4528,
-      "branch": "repo-assist/fix-issue-4101-lowercase-user-folder",
+      "branch": "repo-assist/fix-issue-4101-lowercase-user-folder-175c20a0acd1ed79",
       "status": "open",
-      "updated_at": "2026-12-26",
-      "note": "draft PR #4528 open"
+      "updated_at": "2026-12-30",
+      "note": "RELEASE_NOTES conflict with master to resolve"
     },
     {
       "issue": 4117,
@@ -89,11 +101,11 @@
     },
     {
       "issue": 4073,
-      "pr": null,
+      "pr": 4531,
       "branch": "repo-assist/fix-issue-4073-native-build-targets",
       "status": "open",
       "updated_at": "2026-12-29",
-      "note": "draft PR requested; QuickTest 1609 passed"
+      "note": "draft PR #4531 open"
     }
   ],
   "checks": [
@@ -111,5 +123,11 @@
     }
   ],
   "completed_actions": [],
-  "priorities": []
+  "priorities": [
+    {
+      "task": 6,
+      "item": "PR #4528",
+      "note": "Merge master and resolve the RELEASE_NOTES.md conflict"
+    }
+  ]
 }
