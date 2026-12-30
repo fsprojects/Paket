@@ -31,6 +31,15 @@
 		<PaketIntermediateOutputPath Condition=" '$(PaketIntermediateOutputPath)' == '' ">$(BaseIntermediateOutputPath.TrimEnd('\').TrimEnd('\/'))</PaketIntermediateOutputPath>
 	</PropertyGroup>
 
+	<!-- The default items of the SDK glob the project folder: a project whose folder holds the Paket root, as one next to
+	     paket.dependencies, would take the packages folder, compiling the source files of a package twice, or ones that the
+	     package doesn't compile. Only such a project excludes it, so that a project inside the packages folder keeps its own
+	     files. The path is a full one, as MSBuild matches no file of the default items against an exclusion with "..". -->
+	<PropertyGroup>
+		<_PaketRootFolder>$([MSBuild]::NormalizeDirectory('$(PaketRootPath)'))</_PaketRootFolder>
+		<DefaultItemExcludes Condition=" $(_PaketRootFolder.StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)'))')) ">$(DefaultItemExcludes);$(_PaketRootFolder)packages/**</DefaultItemExcludes>
+	</PropertyGroup>
+
 	<!-- Resolve how paket should be called -->
 	<!-- Current priority is: local tool, when the tool manifest declares paket => tool installed with tool-path (1: repo root, 2: .paket folder) => 3: local tool found by running 'dotnet paket' => 4: global path variable -->
 	<!-- A paket installed with tool-path is skipped, with the warning PAKET0001, when the tool manifest declares paket: it can be an older Paket, such as the paket.exe or bootstrapper of Paket 11. -->
