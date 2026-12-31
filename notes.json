@@ -2,7 +2,7 @@
   "version": 1,
   "cursors": {
     "labelling_after": 4045,
-    "investigation_after": 4189
+    "investigation_after": 4214
   },
   "issues": [
     {
@@ -40,6 +40,24 @@
       "state": "commented",
       "updated_at": "2026-12-30",
       "note": "suggested strategy: min for transitive 7.x upgrade; not reproduced"
+    },
+    {
+      "number": 4202,
+      "state": "commented",
+      "updated_at": "2026-12-31",
+      "note": "explained tool vs Paket.Core; asked if it covers use case"
+    },
+    {
+      "number": 4213,
+      "state": "commented",
+      "updated_at": "2026-12-31",
+      "note": "pack variant chosen by MSBuild minor>10; 17.0-17.10/18.0-18.10 omit Readme"
+    },
+    {
+      "number": 4214,
+      "state": "commented",
+      "updated_at": "2026-12-31",
+      "note": "suggested ~> constraints; enhancement for keep-major on outdated"
     }
   ],
   "fixes": [
@@ -56,8 +74,8 @@
       "pr": 4515,
       "branch": "repo-assist/fix-issue-4193-projectref-wildcard-270ee3f22a23bc22",
       "status": "open",
-      "updated_at": "2026-12-22",
-      "note": "merged master; QuickTest passed. Build needs XDG_RUNTIME_DIR set and NuGetAudit=false"
+      "updated_at": "2026-12-31",
+      "note": "master merge too large to push (#4532); needs manual merge"
     },
     {
       "issue": 4207,
@@ -80,8 +98,8 @@
       "pr": 4528,
       "branch": "repo-assist/fix-issue-4101-lowercase-user-folder-175c20a0acd1ed79",
       "status": "open",
-      "updated_at": "2026-12-30",
-      "note": "RELEASE_NOTES conflict with master to resolve"
+      "updated_at": "2026-12-31",
+      "note": "draft PR; merged master 2026-12-31"
     },
     {
       "issue": 4117,
@@ -125,9 +143,9 @@
   "completed_actions": [],
   "priorities": [
     {
-      "task": 6,
-      "item": "PR #4528",
-      "note": "Merge master and resolve the RELEASE_NOTES.md conflict"
+      "task": 2,
+      "item": "#4213",
+      "note": "fix MSBuild version condition in Paket.Restore.targets when PR capacity allows"
     }
   ]
 }
