@@ -4,6 +4,7 @@
 * fix: `paket update` with `--version`, `--keep-major`, `--keep-minor` or `--keep-patch` keeps the `clitool` packages: it wrote them to `paket.lock` without `clitool: true`, and the restore then referenced the tool and its dependencies in the projects as `nuget` packages. The same goes for each resolution when `PAKET_DISABLE_RUNTIME_RESOLUTION` is `false`, and in Paket.Core
 * fix: `paket install` puts back `clitool: true` in `paket.lock`, or removes it, when `paket.dependencies` says otherwise, without changing any version, as after changing `nuget` to `clitool` or with a `paket.lock` that `paket update --version` wrote: it took the group as up-to-date and left `paket.lock` as it was
 * feat: `paket install` and `paket update` warn when a group with a `condition` has `clitool` packages: the projects reference them whatever its value
+* fix: When Paket fails during the restore or `dotnet pack` of an SDK-style project, the MSBuild error has the message of Paket, or the one of dotnet when the local tool isn't restored: the errors, which are all that an IDE shows, only had the command and "exited with code 1". The code of this error is now `PAKET0002` instead of `MSB3073` - https://github.com/fsprojects/Paket/issues/4444
 
 #### 12.0.3
 
