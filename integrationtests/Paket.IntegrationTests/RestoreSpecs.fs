@@ -524,3 +524,59 @@ let ``#4291 a project in the packages folder keeps its own source files`` () =
 
     evaluatedItems [ "Compile" ] "Library.csproj" wd
     |> shouldEqual [ "Compile", [ wd @@ "Library.cs" ] ]
+
+/// The errors that MSBuild logs, which are all that an IDE shows. The other messages would have the output of paket
+/// even when no error has it.
+let private msbuildErrors command workingDir =
+    let failure =
+        Assert.Throws<ProcessFailedWithExitCode>(fun () ->
+            directDotnet false (command + " -tl:off -clp:ErrorsOnly") workingDir |> ignore
+        )
+
+    failure.ToString()
+
+[<TestCase("false", "restore'")>]
+[<TestCase("true", "restore --project")>]
+let ``#4444 the error of a failed paket restore has the message of paket`` (disableGlobalRestore: string, command) =
+    let scenario = "i004444-paket-error-in-msbuild"
+    use __ = prepareSdk scenario
+    let wd = scenarioTempPath scenario @@ "Library"
+    File.WriteAllText(wd @@ "paket.references", "NotInLock")
+
+    let errors =
+        msbuildErrors (sprintf "restore Library.csproj -p:PaketDisableGlobalRestore=%s" disableGlobalRestore) wd
+
+    errors |> shouldContainText "error PAKET0002"
+    errors |> shouldContainText command
+    errors |> shouldContainText "NotInLock"
+
+[<TestCase("show-conditions")>]
+[<TestCase("fix-nuspecs")>]
+let ``#4444 the error of a failed dotnet pack has the message of paket`` (command: string) =
+    let scenario = "i004444-paket-error-in-msbuild"
+    use __ = prepareSdk scenario
+    let wd = scenarioTempPath scenario @@ "Library"
+    directDotnet true "build Library.csproj -c Release" wd |> ignore
+
+    let expected =
+        if command = "show-conditions" then
+            File.AppendAllText(scenarioTempPath scenario @@ "paket.dependencies", "\nnotakeyword\n")
+            "notakeyword"
+        else
+            // after the restore of the pack, which would fail first
+            File.WriteAllText(
+                wd @@ "Directory.Build.targets",
+                """<Project>
+  <Target Name="BreakReferences" BeforeTargets="PaketOverrideNuspec">
+    <WriteLinesToFile File="paket.references" Lines="NotInLock" Overwrite="true" />
+  </Target>
+</Project>"""
+            )
+
+            "NotInLock"
+
+    let errors = msbuildErrors "pack Library.csproj -c Release --no-build" wd
+
+    errors |> shouldContainText "error PAKET0002"
+    errors |> shouldContainText command
+    errors |> shouldContainText expected
