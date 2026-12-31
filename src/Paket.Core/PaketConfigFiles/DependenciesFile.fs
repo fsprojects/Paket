@@ -77,13 +77,17 @@ open PackageResolver
 
 /// Allows to parse and analyze paket.dependencies files.
 type DependenciesFile(fileName, groups: Map<GroupName, DependenciesGroup>, textRepresentation: string[]) =
+    /// The kind and the name in lower case of the package that the line declares, when the predicate accepts that name
     let tryMatchPackageLine packageNamePredicate (line: string) =
         let tokens =
             line.Split([| ' ' |], StringSplitOptions.RemoveEmptyEntries)
             |> Array.map (fun s -> s.ToLowerInvariant().Trim())
 
         match List.ofArray tokens with
-        | ("nuget" | "clitool") :: packageName :: _ when packageNamePredicate packageName -> Some packageName
+        | "nuget" :: packageName :: _ when packageNamePredicate packageName ->
+            Some(PackageRequirementKind.Package, packageName)
+        | "clitool" :: packageName :: _ when packageNamePredicate packageName ->
+            Some(PackageRequirementKind.DotnetCliTool, packageName)
         | _ -> None
 
     let isPackageLine name line =
@@ -574,7 +578,8 @@ type DependenciesFile(fileName, groups: Map<GroupName, DependenciesGroup>, textR
                                         old.Version
                                         v.Version
 
-                                v
+                                // the runtime resolution takes every package as a requirement of kind Package
+                                { v with Kind = old.Kind }
                             | None -> // pulled because of runtime resolution
                                 { v with IsRuntimeDependency = true }
                         )
@@ -827,6 +832,22 @@ type DependenciesFile(fileName, groups: Map<GroupName, DependenciesGroup>, textR
         =
         this.AddAdditionalPackage(groupName, packageName, vr.VersionRequirement, vr.ResolverStrategy, settings, kind)
 
+    /// The kind that the resolver gives to a package of the group: a clitool when one of the lines that declare it in
+    /// the group says so.
+    member __.GetPackageKind(groupName, packageName: PackageName) =
+        let isCliTool =
+            groups
+            |> Map.tryFind groupName
+            |> Option.exists (fun group ->
+                group.Packages
+                |> List.exists (fun p -> p.Name = packageName && p.Kind = PackageRequirementKind.DotnetCliTool)
+            )
+
+        if isCliTool then
+            PackageRequirementKind.DotnetCliTool
+        else
+            PackageRequirementKind.Package
+
     member this.AddFixedPackage(groupName, packageName: PackageName, version: string, settings) =
         let vr = DependenciesFileParser.parseVersionString version
 
@@ -848,7 +869,7 @@ type DependenciesFile(fileName, groups: Map<GroupName, DependenciesGroup>, textR
             versionRequirement,
             resolverStrategy,
             settings,
-            PackageRequirementKind.Package,
+            this.GetPackageKind(groupName, packageName),
             true
         )
 
@@ -1007,7 +1028,8 @@ type DependenciesFile(fileName, groups: Map<GroupName, DependenciesGroup>, textR
                 |> Array.map (fun l ->
                     let name = packageName.CompareString
 
-                    if isPackageLine name l then
+                    match tryMatchPackageLine ((=) name) l with
+                    | Some(kind, _) ->
                         let p = this.GetPackage(groupName, packageName)
 
                         match vr.VersionRequirement.Range with
@@ -1023,13 +1045,12 @@ type DependenciesFile(fileName, groups: Map<GroupName, DependenciesGroup>, textR
                         | _ -> ()
 
                         DependenciesFileSerializer.packageString
-                            PackageRequirementKind.Package
+                            kind
                             packageName
                             vr.VersionRequirement
                             vr.ResolverStrategy
                             p.Settings
-                    else
-                        l
+                    | None -> l
                 )
 
             DependenciesFile(DependenciesFileParser.parseDependenciesFile this.FileName false newLines)
@@ -1046,12 +1067,12 @@ type DependenciesFile(fileName, groups: Map<GroupName, DependenciesGroup>, textR
             this.Lines
             |> Array.map (fun l ->
                 match tryMatchPackageLine (PackageName >> packageFilter.Match) l with
-                | Some matchedName ->
+                | Some(kind, matchedName) ->
                     let matchedPackageName = PackageName matchedName
                     let p = this.GetPackage(groupName, matchedPackageName)
 
                     DependenciesFileSerializer.packageString
-                        PackageRequirementKind.Package
+                        kind
                         matchedPackageName
                         vr.VersionRequirement
                         vr.ResolverStrategy
