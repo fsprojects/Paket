@@ -165,8 +165,9 @@
 		<PropertyGroup Condition=" '$(_PaketGlobalRestoreExitCode)' != '' AND '$(_PaketGlobalRestoreExitCode)' != '0' ">
 			<_PaketError>@(_PaketGlobalRestoreOutput, '%0A')</_PaketError>
 			<_PaketError>$([System.Text.RegularExpressions.Regex]::Replace(`$(_PaketError)`, `(?s)^.*?(?=Paket failed with)`, ``))</_PaketError>
+			<_PaketError Condition=" '$(_PaketError)' != '' ">:%0A$(_PaketError)</_PaketError>
 		</PropertyGroup>
-		<Error Condition=" '$(_PaketGlobalRestoreExitCode)' != '' AND '$(_PaketGlobalRestoreExitCode)' != '0' " Code="PAKET0002" Text="'$(PaketCommand) restore' exited with code $(_PaketGlobalRestoreExitCode):%0A$(_PaketError)" />
+		<Error Condition=" '$(_PaketGlobalRestoreExitCode)' != '' AND '$(_PaketGlobalRestoreExitCode)' != '0' " Code="PAKET0002" Text="'$(PaketCommand) restore' exited with code $(_PaketGlobalRestoreExitCode)$(_PaketError)" />
 
 		<!-- Step 2 Detect project specific changes -->
 		<ItemGroup>
@@ -248,19 +249,21 @@
 		<!-- Step 3 Restore project specific stuff if required -->
 		<Message Condition=" '$(PaketRestoreRequired)' == 'true' " Importance="low" Text="Detected a change ('$(PaketRestoreRequiredReason)') in the project file '$(MSBuildProjectFullPath)', calling paket restore" />
 		<Error Text="Stop build because of PAKET_ERROR_ON_MSBUILD_EXEC and we detected a change ('$(PaketRestoreRequiredReason)') in the project file '$(MSBuildProjectFullPath)'" Condition=" '$(PAKET_ERROR_ON_MSBUILD_EXEC)' == 'true' AND '$(PaketRestoreRequired)' == 'true' " />
-		<Exec Command='$(PaketCommand) restore --project "$(MSBuildProjectFullPath)" --output-path "$(PaketIntermediateOutputPath)" --target-framework "$(TargetFrameworks)"' Condition=" '$(PaketRestoreRequired)' == 'true' AND '$(TargetFramework)' == '' " ContinueOnError="false" IgnoreExitCode="true" ConsoleToMSBuild="true">
-			<Output TaskParameter="ExitCode" PropertyName="_PaketProjectRestoreExitCode" />
-			<Output TaskParameter="ConsoleOutput" ItemName="_PaketProjectRestoreOutput" />
-		</Exec>
-		<Exec Command='$(PaketCommand) restore --project "$(MSBuildProjectFullPath)" --output-path "$(PaketIntermediateOutputPath)" --target-framework "$(TargetFramework)"' Condition=" '$(PaketRestoreRequired)' == 'true' AND '$(TargetFramework)' != '' " ContinueOnError="false" IgnoreExitCode="true" ConsoleToMSBuild="true">
+		<PropertyGroup>
+			<_PaketRestoreTargetFramework>$(TargetFramework)</_PaketRestoreTargetFramework>
+			<_PaketRestoreTargetFramework Condition=" '$(TargetFramework)' == '' ">$(TargetFrameworks)</_PaketRestoreTargetFramework>
+			<_PaketProjectRestoreCommand>$(PaketCommand) restore --project "$(MSBuildProjectFullPath)" --output-path "$(PaketIntermediateOutputPath)" --target-framework "$(_PaketRestoreTargetFramework)"</_PaketProjectRestoreCommand>
+		</PropertyGroup>
+		<Exec Command='$(_PaketProjectRestoreCommand)' Condition=" '$(PaketRestoreRequired)' == 'true' " ContinueOnError="false" IgnoreExitCode="true" ConsoleToMSBuild="true">
 			<Output TaskParameter="ExitCode" PropertyName="_PaketProjectRestoreExitCode" />
 			<Output TaskParameter="ConsoleOutput" ItemName="_PaketProjectRestoreOutput" />
 		</Exec>
 		<PropertyGroup Condition=" '$(_PaketProjectRestoreExitCode)' != '' AND '$(_PaketProjectRestoreExitCode)' != '0' ">
 			<_PaketError>@(_PaketProjectRestoreOutput, '%0A')</_PaketError>
 			<_PaketError>$([System.Text.RegularExpressions.Regex]::Replace(`$(_PaketError)`, `(?s)^.*?(?=Paket failed with)`, ``))</_PaketError>
+			<_PaketError Condition=" '$(_PaketError)' != '' ">:%0A$(_PaketError)</_PaketError>
 		</PropertyGroup>
-		<Error Condition=" '$(_PaketProjectRestoreExitCode)' != '' AND '$(_PaketProjectRestoreExitCode)' != '0' " Code="PAKET0002" Text="'$(PaketCommand) restore --project &quot;$(MSBuildProjectFullPath)&quot;' exited with code $(_PaketProjectRestoreExitCode):%0A$(_PaketError)" />
+		<Error Condition=" '$(_PaketProjectRestoreExitCode)' != '' AND '$(_PaketProjectRestoreExitCode)' != '0' " Code="PAKET0002" Text="'$(_PaketProjectRestoreCommand)' exited with code $(_PaketProjectRestoreExitCode)$(_PaketError)" />
 
 		<!-- Step 3 a-bis After a successful per-project restore, stamp the
 		     paket.lock hash next to the per-project paket files. Step 2 a-bis
@@ -398,8 +401,9 @@
 		<PropertyGroup Condition=" '$(_PaketShowConditionsExitCode)' != '' AND '$(_PaketShowConditionsExitCode)' != '0' ">
 			<_PaketError>@(_ConditionProperties, '%0A')</_PaketError>
 			<_PaketError>$([System.Text.RegularExpressions.Regex]::Replace(`$(_PaketError)`, `(?s)^.*?(?=Paket failed with)`, ``))</_PaketError>
+			<_PaketError Condition=" '$(_PaketError)' != '' ">:%0A$(_PaketError)</_PaketError>
 		</PropertyGroup>
-		<Error Condition=" '$(_PaketShowConditionsExitCode)' != '' AND '$(_PaketShowConditionsExitCode)' != '0' " Code="PAKET0002" Text="'$(PaketCommand) show-conditions -s' exited with code $(_PaketShowConditionsExitCode):%0A$(_PaketError)" />
+		<Error Condition=" '$(_PaketShowConditionsExitCode)' != '' AND '$(_PaketShowConditionsExitCode)' != '0' " Code="PAKET0002" Text="'$(PaketCommand) show-conditions -s' exited with code $(_PaketShowConditionsExitCode)$(_PaketError)" />
 		<ItemGroup>
 			<_DefinedConditionProperties Include="@(_ConditionProperties)" Condition="$(%(Identity)) == 'true'"/>
 		</ItemGroup>
@@ -409,16 +413,18 @@
 			     list with ";", and Exec runs its command through /bin/sh on Unix, where ";" ends the
 			     command. Unquoted, a second condition was run as a shell command of its own. -->
 			<_ConditionsParameter Condition="@(_DefinedConditionProperties) != ''">--conditions "@(_DefinedConditionProperties)"</_ConditionsParameter>
+			<_PaketFixNuspecsCommand>$(PaketCommand) fix-nuspecs files "@(_NuspecFiles)" project-file "$(PaketProjectFile)" $(_ConditionsParameter)</_PaketFixNuspecsCommand>
 		</PropertyGroup>
-		<Exec Condition="@(_NuspecFiles) != ''" Command='$(PaketCommand) fix-nuspecs files "@(_NuspecFiles)" project-file "$(PaketProjectFile)" $(_ConditionsParameter)' IgnoreExitCode="true" ConsoleToMSBuild="true">
+		<Exec Condition="@(_NuspecFiles) != ''" Command='$(_PaketFixNuspecsCommand)' IgnoreExitCode="true" ConsoleToMSBuild="true">
 			<Output TaskParameter="ExitCode" PropertyName="_PaketFixNuspecsExitCode" />
 			<Output TaskParameter="ConsoleOutput" ItemName="_PaketFixNuspecsOutput" />
 		</Exec>
 		<PropertyGroup Condition=" '$(_PaketFixNuspecsExitCode)' != '' AND '$(_PaketFixNuspecsExitCode)' != '0' ">
 			<_PaketError>@(_PaketFixNuspecsOutput, '%0A')</_PaketError>
 			<_PaketError>$([System.Text.RegularExpressions.Regex]::Replace(`$(_PaketError)`, `(?s)^.*?(?=Paket failed with)`, ``))</_PaketError>
+			<_PaketError Condition=" '$(_PaketError)' != '' ">:%0A$(_PaketError)</_PaketError>
 		</PropertyGroup>
-		<Error Condition=" '$(_PaketFixNuspecsExitCode)' != '' AND '$(_PaketFixNuspecsExitCode)' != '0' " Code="PAKET0002" Text="'$(PaketCommand) fix-nuspecs' exited with code $(_PaketFixNuspecsExitCode):%0A$(_PaketError)" />
+		<Error Condition=" '$(_PaketFixNuspecsExitCode)' != '' AND '$(_PaketFixNuspecsExitCode)' != '0' " Code="PAKET0002" Text="'$(_PaketFixNuspecsCommand)' exited with code $(_PaketFixNuspecsExitCode)$(_PaketError)" />
 		<Error Condition="@(_NuspecFiles) == ''" Text='Could not find nuspec files in "$(AdjustedNuspecOutputPath)" (Version: "$(PackageVersion)"), therefore we cannot call "paket fix-nuspecs" and have to error out!' />
 
 		<ConvertToAbsolutePath Condition="@(_PrimaryNuspecFile) != ''" Paths="@(_PrimaryNuspecFile)">
