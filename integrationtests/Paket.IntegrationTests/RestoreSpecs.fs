@@ -536,7 +536,7 @@ let private msbuildErrors command workingDir =
     failure.ToString()
 
 [<TestCase("false", "restore'")>]
-[<TestCase("true", "restore --project")>]
+[<TestCase("true", "--target-framework \"net10.0\"'")>]
 let ``#4444 the error of a failed paket restore has the message of paket`` (disableGlobalRestore: string, command) =
     let scenario = "i004444-paket-error-in-msbuild"
     use __ = prepareSdk scenario
@@ -550,8 +550,8 @@ let ``#4444 the error of a failed paket restore has the message of paket`` (disa
     errors |> shouldContainText command
     errors |> shouldContainText "NotInLock"
 
-[<TestCase("show-conditions")>]
-[<TestCase("fix-nuspecs")>]
+[<TestCase("show-conditions -s")>]
+[<TestCase("fix-nuspecs files")>]
 let ``#4444 the error of a failed dotnet pack has the message of paket`` (command: string) =
     let scenario = "i004444-paket-error-in-msbuild"
     use __ = prepareSdk scenario
@@ -559,7 +559,7 @@ let ``#4444 the error of a failed dotnet pack has the message of paket`` (comman
     directDotnet true "build Library.csproj -c Release" wd |> ignore
 
     let expected =
-        if command = "show-conditions" then
+        if command = "show-conditions -s" then
             File.AppendAllText(scenarioTempPath scenario @@ "paket.dependencies", "\nnotakeyword\n")
             "notakeyword"
         else
