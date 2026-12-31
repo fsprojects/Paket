@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "paket": {
-      "version": "12.0.1",
+      "version": "12.0.3",
       "commands": [
         "paket"
       ],
@@ -17,7 +17,7 @@
       "rollForward": false
     },
     "fantomas": {
-      "version": "8.1.3",
+      "version": "8.1.8",
       "commands": [
         "fantomas"
       ],
