@@ -125,3 +125,119 @@ let ``should keep the clitool in the lock file when the update keeps a part of t
     resolve deps lockFile UpdateMode.UpdateAll mode
     |> kindsOf
     |> shouldEqual expectedKinds
+
+[<Test>]
+let ``should repair a lock file that lost its clitool`` () =
+    let deps = DependenciesFile.FromSource depsWithTool
+
+    let good =
+        resolve deps (emptyLockFile ()) UpdateMode.UpdateAll SemVerUpdateMode.NoRestriction
+
+    let broken =
+        LockFile.Parse("", toLines (good.ToString().Replace(" - clitool: true", "")))
+
+    kindsOf broken |> shouldNotEqual expectedKinds
+
+    let repaired = resolve deps broken UpdateMode.Install SemVerUpdateMode.NoRestriction
+
+    kindsOf repaired |> shouldEqual expectedKinds
+
+let private installModes = [ UpdateMode.Install; UpdateMode.InstallGroup toolsGroup ]
+
+let private lockWithoutCliTool =
+    """
+
+GROUP Tools
+NUGET
+  remote: https://api.nuget.org/v3/index.json
+    dotnet-fake (5.0)
+      FSharp.Core
+    FSharp.Core (4.5.3)
+"""
+
+let private toolsVersions (lockFile: LockFile) =
+    lockFile.GetGroup(toolsGroup).Resolution
+    |> Seq.map (fun kv -> kv.Key.ToString(), kv.Value.Version.ToString())
+    |> Seq.sort
+    |> Seq.toList
+
+let private depsWithRemoteFile =
+    """source https://api.nuget.org/v3/index.json
+
+group Tools
+source https://api.nuget.org/v3/index.json
+clitool dotnet-fake >= 5.0
+nuget FSharp.Core
+github owner/project:master folder/file.fs"""
+
+// FSharp.Core is older than what dotnet-fake requires, as after `paket update FSharp.Core --version "== 4.5.3"`
+let private lockWithRemoteFile =
+    """
+
+GROUP Tools
+NUGET
+  remote: https://api.nuget.org/v3/index.json
+    dotnet-fake (5.0) - clitool: true
+      FSharp.Core (>= 4.5.4)
+    FSharp.Core (4.5.3)
+GITHUB
+  remote: owner/project
+    folder/file.fs (commit1)
+"""
+
+/// The resolver would take newer versions, and fail on the sha1 of the remote file.
+let private shouldRepairOnlyTheKind updateMode (deps: string) (brokenLock: string) (expectedLock: string) =
+    let broken = LockFile.Parse("", toLines brokenLock)
+    let expected = LockFile.Parse("", toLines expectedLock)
+
+    let repaired =
+        resolve (DependenciesFile.FromSource deps) broken updateMode SemVerUpdateMode.NoRestriction
+
+    repaired.ToString() |> shouldEqual (expected.ToString())
+
+[<TestCaseSource(nameof installModes)>]
+let ``should put back the clitool without resolving the group again`` (updateMode: UpdateMode) =
+    shouldRepairOnlyTheKind
+        updateMode
+        depsWithRemoteFile
+        (lockWithRemoteFile.Replace(" - clitool: true", ""))
+        lockWithRemoteFile
+
+[<TestCaseSource(nameof installModes)>]
+let ``should remove the clitool without resolving the group again`` (updateMode: UpdateMode) =
+    shouldRepairOnlyTheKind
+        updateMode
+        (depsWithRemoteFile.Replace("clitool", "nuget"))
+        lockWithRemoteFile
+        (lockWithRemoteFile.Replace(" - clitool: true", ""))
+
+[<TestCaseSource(nameof installModes)>]
+let ``should update the clitool when it is repaired and its locked version is not valid`` (updateMode: UpdateMode) =
+    let deps = DependenciesFile.FromSource(depsWithTool.Replace(">= 5.0", ">= 5.0.1"))
+    let broken = LockFile.Parse("", toLines lockWithoutCliTool)
+
+    let repaired = resolve deps broken updateMode SemVerUpdateMode.NoRestriction
+
+    repaired.GetGroup(toolsGroup).Resolution.[tool].Kind
+    |> shouldEqual ResolvedPackageKind.DotnetCliTool
+
+    toolsVersions repaired
+    |> shouldEqual [ "FSharp.Core", "4.5.4"; "dotnet-fake", "5.0.1" ]
+
+[<Test>]
+let ``should keep the clitool when a package is both a clitool and a nuget of the group`` () =
+    let deps =
+        DependenciesFile.FromSource
+            """source https://api.nuget.org/v3/index.json
+nuget dotnet-fake
+clitool dotnet-fake"""
+
+    let lockFile =
+        resolve deps (emptyLockFile ()) UpdateMode.UpdateAll SemVerUpdateMode.NoRestriction
+
+    kindsOf lockFile |> shouldEqual [ "Main", ResolvedPackageKind.DotnetCliTool ]
+
+    let installed =
+        resolve deps lockFile UpdateMode.Install SemVerUpdateMode.NoRestriction
+
+    installed.ToString() |> shouldEqual (lockFile.ToString())

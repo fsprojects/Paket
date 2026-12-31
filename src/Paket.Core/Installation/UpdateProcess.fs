@@ -7,6 +7,44 @@ open Paket.Domain
 open Paket.PackageResolver
 open Paket.Logging
 
+/// Gives the packages of the lock file the kind that paket.dependencies declares: a clitool when one of the lines of the
+/// group says so. The kind doesn't change the resolution, so a group that differs only by it isn't resolved again.
+let private withDeclaredKinds (dependenciesFile: DependenciesFile) (lockFile: LockFile) =
+    let repairGroup (groups: Map<GroupName, LockFileGroup>) (declared: DependenciesGroup) =
+        match groups |> Map.tryFind declared.Name with
+        | None -> groups
+        | Some group ->
+            let cliTools =
+                declared.Packages
+                |> Seq.filter (fun p -> p.Kind = Requirements.PackageRequirementKind.DotnetCliTool)
+                |> Seq.map (fun p -> p.Name)
+                |> Set.ofSeq
+
+            let repairPackage (resolution: PackageResolution) (package: Requirements.PackageRequirement) =
+                let kind =
+                    if cliTools |> Set.contains package.Name then
+                        ResolvedPackageKind.DotnetCliTool
+                    else
+                        ResolvedPackageKind.Package
+
+                match resolution |> Map.tryFind package.Name with
+                | Some locked when locked.Kind <> kind -> resolution |> Map.add locked.Name { locked with Kind = kind }
+                | _ -> resolution
+
+            let resolution = declared.Packages |> List.fold repairPackage group.Resolution
+
+            if obj.ReferenceEquals(resolution, group.Resolution) then
+                groups
+            else
+                groups |> Map.add group.Name { group with Resolution = resolution }
+
+    let groups = dependenciesFile.Groups.Values |> Seq.fold repairGroup lockFile.Groups
+
+    if obj.ReferenceEquals(groups, lockFile.Groups) then
+        lockFile
+    else
+        LockFile(lockFile.FileName, groups)
+
 let selectiveUpdate
     force
     getSha1
@@ -18,6 +56,8 @@ let selectiveUpdate
     updateMode
     semVerUpdateMode
     =
+    let lockFile = lockFile |> withDeclaredKinds dependenciesFile
+
     let dependenciesFile =
         let processFile createRequirementF =
             lockFile.GetGroupedResolution()
