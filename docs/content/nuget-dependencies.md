@@ -511,3 +511,12 @@ Command line (CLI) tools that hook into the `dotnet` CLI are special NuGet
 packages. These packages are added with the keyword `clitool` instead of
 `nuget`. This will exclude the tool and all its dependencies from getting
 referenced as a dependency for any project.
+
+`clitool` packages are the ones of the `DotNetCliToolReference` items of MSBuild,
+the mechanism that came before `dotnet tool`. Most current tools are .NET tools
+instead: Paket doesn't manage them, install them with
+[`dotnet tool install`](https://learn.microsoft.com/dotnet/core/tools/local-tools-how-to-use).
+
+A `clitool` can be in a [group](groups.html), so that its dependencies don't
+constrain the versions of your other packages. The `condition` of the group
+doesn't apply to it: the projects reference the tool whatever its value.
