@@ -241,3 +241,19 @@ clitool dotnet-fake"""
         resolve deps lockFile UpdateMode.Install SemVerUpdateMode.NoRestriction
 
     installed.ToString() |> shouldEqual (lockFile.ToString())
+
+[<Test>]
+let ``should warn when a group with a condition has a clitool`` () =
+    let warningsOf source =
+        collectWarnings (fun () -> InstallProcess.warnAboutIgnoredConditions (DependenciesFile.FromSource source))
+        |> snd
+
+    let withCondition =
+        depsWithTool.Replace("group Tools", "group Tools\ncondition: LEGACY")
+
+    match warningsOf withCondition with
+    | [ warning ] -> warning |> shouldContainText "group Tools doesn't apply to its clitool packages"
+    | warnings -> failwithf "expected one warning, got %A" warnings
+
+    warningsOf depsWithTool |> shouldEqual []
+    warningsOf (withCondition.Replace("clitool", "nuget")) |> shouldEqual []

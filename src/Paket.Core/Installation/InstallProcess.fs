@@ -807,6 +807,21 @@ let installForDotnetSDK root (project: ProjectFile) =
         project.RemoveImportForPaketTargets()
         project.AddImportForPaketTargets(relativePath)
 
+/// Warns about the groups with a condition that have clitool packages: the restore references these packages in the
+/// projects without the condition.
+let internal warnAboutIgnoredConditions (dependenciesFile: DependenciesFile) =
+    for KeyValue(groupName, group) in dependenciesFile.Groups do
+        let cliTools =
+            group.Packages
+            |> List.filter (fun p -> p.Kind = PackageRequirementKind.DotnetCliTool)
+            |> List.map (fun p -> p.Name.ToString())
+
+        if group.Options.Settings.ReferenceCondition.IsSome && not cliTools.IsEmpty then
+            traceWarnfn
+                "The condition of group %O doesn't apply to its clitool packages, which are referenced whatever its value: %s"
+                groupName
+                (String.concat ", " cliTools)
+
 /// Installs all packages from the lock file.
 let InstallIntoProjects
     (
@@ -828,6 +843,8 @@ let InstallIntoProjects
         else
             lockFile.GetGroupedResolution() |> Seq.map (fun kv -> kv.Key)
         |> Set
+
+    warnAboutIgnoredConditions dependenciesFile
 
     let touchedProjects = System.Collections.Generic.HashSet<_>()
     tracefn "Created dependency graph (%d packages in total)" packagesToInstall.Count
