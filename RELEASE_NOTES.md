@@ -1,7 +1,7 @@
 #### Unreleased
 
-* fix: keep the running Paket tool when `clear-cache` empties the global packages folder - https://github.com/fsprojects/Paket/issues/4116
 * fix: No "Could not detect any platforms" warning for files other than `.props` and `.targets` in a folder of `build` that is not a framework, as `build/config/*.editorconfig` - https://github.com/fsprojects/Paket/issues/4024
+* fix: keep the running Paket tool when `clear-cache` empties the global packages folder - https://github.com/fsprojects/Paket/issues/4116
 
 #### 12.0.3
 
