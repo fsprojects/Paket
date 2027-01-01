@@ -1,5 +1,6 @@
 #### Unreleased
 
+* fix: build/native targets no longer hide framework-specific build targets in non-C++ projects - https://github.com/fsprojects/Paket/issues/4073
 * fix: keep the running Paket tool when `clear-cache` empties the global packages folder - https://github.com/fsprojects/Paket/issues/4116
 * fix: `paket update` with `--version`, `--keep-major`, `--keep-minor` or `--keep-patch` keeps the `clitool` packages: it wrote them to `paket.lock` without `clitool: true`, and the restore then referenced the tool and its dependencies in the projects as `nuget` packages. The same goes for each resolution when `PAKET_DISABLE_RUNTIME_RESOLUTION` is `false`, and in Paket.Core
 * fix: `paket install` puts back `clitool: true` in `paket.lock`, or removes it, when `paket.dependencies` says otherwise, without changing any version, as after changing `nuget` to `clitool` or with a `paket.lock` that `paket update --version` wrote: it took the group as up-to-date and left `paket.lock` as it was
