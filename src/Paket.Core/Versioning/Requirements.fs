@@ -180,8 +180,8 @@ type FrameworkRestrictionP =
             | FrameworkRestrictionP.AtLeastP x' ->
                 match y with
                 | FrameworkRestrictionP.ExactlyP y' ->
-                    // >=x can only be a subset of =y when it is already the max
-                    x' = y' && x'.SupportedPlatforms.IsEmpty
+                    // >=x can only be a subset of =y when it is already the max, i.e. when nothing else supports it
+                    x' = y' && x'.PlatformsSupporting |> Set.forall (fun p -> p = x')
                 | FrameworkRestrictionP.AtLeastP y' ->
                     // >=x is only a subset of >=y when y is 'smaller" than x
                     y'.IsSmallerThanOrEqual x'
@@ -432,6 +432,23 @@ module FrameworkRestriction =
     let NotAtLeast id =
         NotAtLeastPlatform(TargetProfile.SinglePlatform id)
 
+    /// Removes the literals that `isRedundant literal other` finds redundant with another one, one after the other
+    /// in the given order: of two equivalent literals, as (>= x) and (== x) when nothing else supports x, the last stays.
+    let private removeRedundantLiterals isRedundant orderedLiterals =
+        let rec loop kept literals =
+            match literals with
+            | [] -> List.rev kept
+            | literal :: rest ->
+                let isRedundantWith other =
+                    isRedundant literal other && other <> literal
+
+                if List.exists isRedundantWith rest || List.exists isRedundantWith kept then
+                    loop kept rest
+                else
+                    loop (literal :: kept) rest
+
+        loop [] orderedLiterals
+
     let private simplify' (fr: FrameworkRestriction) =
         /// When we have a restriction like (>=net35 && <net45) || >=net45
         /// then we can "optimize" / simplify to (>=net35 || >= net45)
@@ -478,15 +495,12 @@ module FrameworkRestriction =
             let simplifyAndClause (andClause: FrameworkRestrictionAndList) =
                 let literals = andClause.Literals
 
+                // we filter out literals, for which another literal exists which is a subset,
+                // and keep (== x) rather than an equivalent (>= x)
                 let newLiterals =
                     literals
-                    |> List.filter (fun literal ->
-                        // we filter out literals, for which another literal exists which is a subset
-                        literals
-                        |> Seq.filter (fun l -> l <> literal)
-                        |> Seq.exists (fun otherLiteral -> otherLiteral.RawFormular.IsSubsetOf literal.RawFormular)
-                        |> not
-                    )
+                    |> List.sortDescending
+                    |> removeRedundantLiterals (fun literal other -> other.RawFormular.IsSubsetOf literal.RawFormular)
 
                 if newLiterals.Length <> literals.Length then
                     true, { Literals = newLiterals }
@@ -520,17 +534,22 @@ module FrameworkRestriction =
                     | _ -> None
                 )
 
+            // keep (>= x) rather than an equivalent (== x)
+            let remainingLiterals =
+                simpleOrLiterals
+                |> List.sort
+                |> removeRedundantLiterals (fun literal other -> literal.RawFormular.IsSubsetOf other.RawFormular)
+
             let newOrList =
-                fr.OrFormulas
-                |> List.filter (
-                    function
-                    | { Literals = [ h ] } ->
-                        simpleOrLiterals
-                        |> Seq.filter (fun l -> l <> h)
-                        |> Seq.exists (fun otherLiteral -> h.RawFormular.IsSubsetOf otherLiteral.RawFormular)
-                        |> not
-                    | _ -> true
-                )
+                if remainingLiterals.Length = simpleOrLiterals.Length then
+                    fr.OrFormulas
+                else
+                    fr.OrFormulas
+                    |> List.filter (
+                        function
+                        | { Literals = [ h ] } -> remainingLiterals |> List.contains h
+                        | _ -> true
+                    )
 
             if newOrList.Length < fr.OrFormulas.Length then
                 FrameworkRestriction.WithOrListInternal newOrList fr

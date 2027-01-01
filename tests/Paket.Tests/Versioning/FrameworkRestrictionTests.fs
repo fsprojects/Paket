@@ -559,3 +559,31 @@ let ``The restriction of a package in paket.lock can be a negation`` restriction
     lockFile.ToString().TrimEnd()
     |> normalizeLineEndings
     |> shouldEqual (normalizeLineEndings text)
+
+[<Test>]
+let ``Simplify keeps one of two equivalent literals`` () =
+    // (>= x) and (== x) are the same set when nothing else supports x
+    for profile in KnownTargetProfiles.AllProfiles do
+        let atLeast = FrameworkRestriction.AtLeastPlatform profile
+        let exactly = FrameworkRestriction.ExactlyPlatform profile
+
+        (FrameworkRestriction.Or [ atLeast; exactly ]).ToString()
+        |> shouldEqual (atLeast.ToString())
+
+        (FrameworkRestriction.And [ atLeast; exactly ]).ToString()
+        |> shouldEqual (exactly.ToString())
+
+        atLeast.IsSubsetOf exactly
+        |> shouldEqual (Set.isSubset atLeast.RepresentedFrameworks exactly.RepresentedFrameworks)
+
+[<Test>]
+let ``Simplify keeps one of two equivalent literals of an unknown framework`` () =
+    let profile = TargetProfile.SinglePlatform(Native(Debug, NoPlatform, NoVersion))
+
+    (FrameworkRestriction.And [
+        FrameworkRestriction.AtLeastPlatform profile
+        FrameworkRestriction.ExactlyPlatform profile
+        FrameworkRestriction.NotAtLeast(DotNetFramework FrameworkVersion.V2)
+    ])
+        .ToString()
+    |> shouldEqual "== native(Debug,)"
