@@ -1040,7 +1040,26 @@ module ProjectFile =
                 let frameworkSpecificTargets =
                     model.TargetsFileFolders |> List.collect (fun f -> f.FrameworkFolders)
 
-                globalTargets, frameworkSpecificTargets
+                // As NuGet does for C++ projects, the files of build/native replace all the others of /build.
+                let nativeTargets =
+                    if project.Language = ProjectLanguage.CPP then
+                        frameworkSpecificTargets
+                        |> List.filter (fun folder ->
+                            not folder.FolderContents.IsEmpty
+                            && folder.Targets
+                               |> Set.forall (
+                                   function
+                                   | TargetProfile.SinglePlatform(Native _) -> true
+                                   | _ -> false
+                               )
+                        )
+                    else
+                        []
+
+                if nativeTargets.IsEmpty then
+                    globalTargets, frameworkSpecificTargets
+                else
+                    Seq.empty, nativeTargets
 
         let frameworkSpecificTargetsFileConditions =
             frameworkSpecificTargets
