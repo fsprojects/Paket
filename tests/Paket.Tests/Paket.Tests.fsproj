@@ -176,6 +176,7 @@
     <Compile Include="InstallModel\Xml\Fantomas.fs" />
     <Compile Include="InstallModel\Xml\xunit.runner.fs" />
     <Compile Include="InstallModel\Xml\StyleCop.MSBuild.fs" />
+    <Compile Include="InstallModel\Xml\NativeTargets.fs" />
     <Compile Include="InstallModel\Xml\SQLite.fs" />
     <Compile Include="InstallModel\Xml\GitInfoPlanter.fs" />
     <Compile Include="InstallModel\Xml\LibGit2Sharp.fs" />
