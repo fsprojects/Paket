@@ -1,8 +1,8 @@
 {
   "version": 1,
   "cursors": {
-    "labelling_after": 4045,
-    "investigation_after": 4214
+    "labelling_after": null,
+    "investigation_after": 4232
   },
   "issues": [
     {
@@ -58,6 +58,18 @@
       "state": "commented",
       "updated_at": "2026-12-31",
       "note": "suggested ~> constraints; enhancement for keep-major on outdated"
+    },
+    {
+      "number": 4231,
+      "state": "commented",
+      "updated_at": "2027-01-01",
+      "note": "commented: line-ending churn fixed in 12.0.0"
+    },
+    {
+      "number": 4232,
+      "state": "commented",
+      "updated_at": "2027-01-01",
+      "note": "asked for source/package details"
     }
   ],
   "fixes": [
@@ -66,8 +78,8 @@
       "pr": 4521,
       "branch": "repo-assist/fix-issue-4221-inverted-prerelease-range",
       "status": "open",
-      "updated_at": "2026-12-22",
-      "note": "draft PR open"
+      "updated_at": "2027-01-01",
+      "note": "RELEASE_NOTES.md conflict remains; move bullet in a plain commit"
     },
     {
       "issue": 4193,
@@ -82,48 +94,48 @@
       "pr": 4524,
       "branch": "repo-assist/fix-issue-4207-digit-id-segment",
       "status": "open",
-      "updated_at": "2026-12-23",
-      "note": "draft PR #4524 open"
+      "updated_at": "2027-01-01",
+      "note": "RELEASE_NOTES.md conflict remains; move bullet in a plain commit"
     },
     {
       "issue": 4100,
       "pr": 4525,
       "branch": "repo-assist/fix-issue-4100-repository-url-warning",
       "status": "open",
-      "updated_at": "2026-12-24",
-      "note": "draft PR #4525 open"
+      "updated_at": "2027-01-01",
+      "note": "RELEASE_NOTES.md conflict remains; move bullet in a plain commit"
     },
     {
       "issue": 4101,
       "pr": 4528,
       "branch": "repo-assist/fix-issue-4101-lowercase-user-folder-175c20a0acd1ed79",
       "status": "open",
-      "updated_at": "2026-12-31",
-      "note": "draft PR; merged master 2026-12-31"
+      "updated_at": "2027-01-01",
+      "note": "release-note conflict resolved and pushed 2027-01-01"
     },
     {
       "issue": 4117,
       "pr": 4529,
       "branch": "repo-assist/fix-issue-4117-add-interactive",
       "status": "open",
-      "updated_at": "2026-12-27",
-      "note": "draft PR #4529 open"
+      "updated_at": "2027-01-01",
+      "note": "release-note conflict resolved and pushed 2027-01-01"
     },
     {
       "issue": 4024,
       "pr": 4530,
       "branch": "repo-assist/fix-issue-4024-config-folder-warning",
       "status": "open",
-      "updated_at": "2026-12-28",
-      "note": "draft PR #4530 open"
+      "updated_at": "2027-01-01",
+      "note": "release-note conflict resolved and pushed 2027-01-01"
     },
     {
       "issue": 4073,
       "pr": 4531,
       "branch": "repo-assist/fix-issue-4073-native-build-targets",
       "status": "open",
-      "updated_at": "2026-12-29",
-      "note": "draft PR #4531 open"
+      "updated_at": "2027-01-01",
+      "note": "release-note conflict resolved and pushed 2027-01-01"
     }
   ],
   "checks": [
@@ -146,6 +158,11 @@
       "task": 2,
       "item": "#4213",
       "note": "fix MSBuild version condition in Paket.Restore.targets when PR capacity allows"
+    },
+    {
+      "task": 6,
+      "item": "#4521/#4524/#4525",
+      "note": "fix release-note conflicts with plain commits; push tool refuses merge commits"
     }
   ]
 }
