@@ -1610,3 +1610,31 @@ let ``should prefer net40-full over net40-client (reversed)`` () =
 
     refs |> shouldContain @"lib/net40-full/MyPackage.dll"
     refs |> shouldNotContain @"lib/net40-client/MyPackage.dll"
+
+let private warningsWhenAddingBuildFiles (packageFolder: string) (files: string list) =
+    let warnings = ResizeArray<string>()
+
+    use _ =
+        Paket.Logging.event.Publish
+        |> Observable.subscribe (fun trace ->
+            if trace.Level = System.Diagnostics.TraceLevel.Warning then
+                warnings.Add trace.Text
+        )
+
+    InstallModel
+        .EmptyModel(PackageName "Foo", SemVer.Parse "0.1")
+        .AddTargetsFiles(files |> List.map (fun f -> packageFolder + f) |> fromLegacyList packageFolder)
+    |> ignore
+
+    List.ofSeq warnings
+
+[<Test>]
+let ``should not warn about other files in a build folder that is not a framework`` () =
+    warningsWhenAddingBuildFiles @"..\Foo.Config\" [ @"build\config\analysislevel_10_all.editorconfig" ]
+    |> shouldEqual []
+
+[<Test>]
+let ``should warn about targets files in a build folder that is not a framework`` () =
+    warningsWhenAddingBuildFiles @"..\Foo.Targets\" [ @"build\config\Foo.targets" ]
+    |> List.length
+    |> shouldEqual 1
