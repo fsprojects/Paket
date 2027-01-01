@@ -514,3 +514,23 @@ let ``IsMatch doesn't accept the groups of two unknown portable profiles that ex
 
     isMatch "&& (< portable-net452+win81) (>= portable-net461+monoandroid+win8)"
     |> shouldEqual false
+
+[<Test>]
+let ``Simplify keeps the frameworks above an excluded one`` () =
+    let net471 = TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_7_1)
+
+    let restriction =
+        FrameworkRestriction.FromOrList [
+            {
+                Literals = [
+                    FrameworkRestrictionLiteral.FromLiteral(AtLeastL net471)
+                    FrameworkRestrictionLiteral.FromNegatedLiteral(ExactlyL net471)
+                ]
+            }
+        ]
+
+    let simplified = FrameworkRestriction.simplify restriction
+    simplified.ToString() |> shouldEqual "&& (NOT (== net471)) (>= net471)"
+
+    simplified.RepresentedFrameworks
+    |> shouldEqual (net471.PlatformsSupporting.Remove net471)

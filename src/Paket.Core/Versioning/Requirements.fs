@@ -561,24 +561,22 @@ module FrameworkRestriction =
             let newOrList =
                 fr.OrFormulas
                 |> List.filter (fun andList ->
-                    let normalizeLiterals =
-                        andList.Literals
-                        |> List.map (
-                            function
-                            | {
-                                  LiteraL = FrameworkRestrictionLiteralI.ExactlyL l
-                                  IsNegated = n
-                              } -> {
-                                LiteraL = FrameworkRestrictionLiteralI.AtLeastL l
-                                IsNegated = n
-                              }
-                            | lit -> lit
-                        )
+                    let contains literal =
+                        andList.Literals |> List.contains literal
 
                     let foundLiteralAndNegation =
-                        normalizeLiterals
-                        |> Seq.exists (fun l ->
-                            normalizeLiterals |> Seq.contains { l with IsNegated = not l.IsNegated }
+                        andList.Literals
+                        |> List.exists (fun l ->
+                            contains { l with IsNegated = not l.IsNegated }
+                            || match l with
+                               | {
+                                     LiteraL = FrameworkRestrictionLiteralI.ExactlyL tp
+                                     IsNegated = false
+                                 } ->
+                                   // (== x) is part of (>= x), but not the other way around:
+                                   // (>= x) && (NOT (== x)) is everything above x
+                                   contains (FrameworkRestrictionLiteral.FromNegatedLiteral(AtLeastL tp))
+                               | _ -> false
                         )
 
                     not foundLiteralAndNegation
