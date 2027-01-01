@@ -1,5 +1,7 @@
 #### Unreleased
 
+#### 12.0.4
+
 * fix: keep the running Paket tool when `clear-cache` empties the global packages folder - https://github.com/fsprojects/Paket/issues/4116
 * fix: `paket install` imports only the `.props` and `.targets` files of the `build/native` folder of a package into a C++ project, as NuGet does, when the package also has some directly in `build`: a `.vcxproj` got both, as the .NET targets of `openssl-native` 3.5, which fail in a C++ project. The next `paket install` updates the imports of these projects - https://github.com/fsprojects/Paket/issues/4304
 * fix: `paket update` with `--version`, `--keep-major`, `--keep-minor` or `--keep-patch` keeps the `clitool` packages: it wrote them to `paket.lock` without `clitool: true`, and the restore then referenced the tool and its dependencies in the projects as `nuget` packages. The same goes for each resolution when `PAKET_DISABLE_RUNTIME_RESOLUTION` is `false`, and in Paket.Core
