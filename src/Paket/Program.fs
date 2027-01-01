@@ -210,14 +210,19 @@ let add (results: ParseResults<_>) =
             Dependencies.Locate()
         )
 
+    let interactive = results.Contains AddArgs.Interactive
+
     // If no project was supplied, check if there's a project in the current folder and if so, use that.
     let project =
         match project with
         | Some _ -> project
+        | None when interactive -> None
         | None ->
-            match Directory.GetCurrentDirectory() |> ProjectFile.FindAllProjects |> Array.toList with
-            | [] -> None
-            | project :: _ -> Some project.FileName
+            let currentDirectory = Directory.GetCurrentDirectory()
+
+            ProjectFile.FindAllProjects currentDirectory
+            |> Array.tryFind (fun p -> Path.GetDirectoryName p.FileName = currentDirectory)
+            |> Option.map (fun p -> p.FileName)
 
     match project with
     | Some projectName ->
@@ -237,8 +242,6 @@ let add (results: ParseResults<_>) =
             packageKind
         )
     | None ->
-        let interactive = results.Contains AddArgs.Interactive
-
         dependencies.Add(
             group,
             packageName,

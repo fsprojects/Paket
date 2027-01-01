@@ -1,11 +1,15 @@
 ## Adding to a project
 
-By default packages are only added to the solution directory, but not on any of
-its projects. It's possible to add the package to a specific project:
+By default packages are only added to the
+[`paket.dependencies` file](dependencies-file.html), but not to any project,
+unless there is a project in the current folder. It's possible to add the
+package to a specific project:
 
 ```sh
 paket add <package ID> --project <project>
 ```
+
+Use `--interactive` to be asked for every project whether to add the package.
 
 See also [`paket remove`](paket-remove.html).
 
