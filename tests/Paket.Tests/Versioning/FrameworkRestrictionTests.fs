@@ -534,3 +534,28 @@ let ``Simplify keeps the frameworks above an excluded one`` () =
 
     simplified.RepresentedFrameworks
     |> shouldEqual (net471.PlatformsSupporting.Remove net471)
+
+[<Test>]
+[<TestCase("NOT (== net471)")>]
+[<TestCase("&& (NOT (== net471)) (>= net471)")>]
+[<TestCase("|| (&& (NOT (== net48)) (>= net471)) (== netstandard2.0)")>]
+let ``parseRestrictions reads the negation of an exact framework`` text =
+    let parsed, errors = Requirements.parseRestrictions text
+    errors |> Seq.toList |> shouldEqual []
+    parsed.ToString() |> shouldEqual text
+
+[<Test>]
+[<TestCase("not (== net471)")>]
+[<TestCase("&& (not (== net471)) (>= netstandard1.0)")>]
+let ``The restriction of a package in paket.lock can be a negation`` restriction =
+    // paket.lock has the restrictions of the packages in lower case
+    let text =
+        $"""NUGET
+  remote: https://api.nuget.org/v3/index.json
+    DepA (1.0) - restriction: {restriction}"""
+
+    let lockFile = LockFile.Parse("", TestHelpers.toLines text)
+
+    lockFile.ToString().TrimEnd()
+    |> normalizeLineEndings
+    |> shouldEqual (normalizeLineEndings text)

@@ -1026,7 +1026,9 @@ let private parseRestrictionsRaw skipSimplify (text: string) =
         found <- found || isAndAnd
         let isOrOr = not found && h.StartsWith "||"
         found <- found || isOrOr
-        let isNot = not found && h.StartsWith "NOT"
+        // paket.lock has the restrictions of the packages in lower case
+        let isNot = not found && h.StartsWith("NOT", StringComparison.OrdinalIgnoreCase)
+
         found <- found || isNot
         let isTrue = not found && h.StartsWith "true"
         found <- found || isTrue
@@ -1115,9 +1117,9 @@ let private parseRestrictionsRaw skipSimplify (text: string) =
 
             operands |> List.rev |> f, next
         | h when isNot ->
-            let next = h.Substring 2
+            let next = (h.Substring 3).TrimStart()
 
-            if next.TrimStart().StartsWith "(" then
+            if next.StartsWith "(" then
                 let operand, remaining = parseOperator (next.Substring 1)
                 let remaining = remaining.TrimStart()
 
