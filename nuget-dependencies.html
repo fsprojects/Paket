@@ -567,6 +567,13 @@ package. To do so, simply separate them by commas:</p>
 packages. These packages are added with the keyword <code>clitool</code> instead of
 <code>nuget</code>. This will exclude the tool and all its dependencies from getting
 referenced as a dependency for any project.</p>
+<p><code>clitool</code> packages are the ones of the <code>DotNetCliToolReference</code> items of MSBuild,
+the mechanism that came before <code>dotnet tool</code>. Most current tools are .NET tools
+instead: Paket doesn't manage them, install them with
+<a href="https://learn.microsoft.com/dotnet/core/tools/local-tools-how-to-use"><code>dotnet tool install</code></a>.</p>
+<p>A <code>clitool</code> can be in a <a href="groups.html">group</a>, so that its dependencies don't
+constrain the versions of your other packages. The <code>condition</code> of the group
+doesn't apply to it: the projects reference the tool whatever its value.</p>
 
         
     </div>

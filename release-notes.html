@@ -202,6 +202,15 @@
 <main>
     <div id="content">
         <h4><a name="Unreleased" class="anchor" href="#Unreleased">Unreleased</a></h4>
+<h4><a name="12-0-4" class="anchor" href="#12-0-4">12.0.4</a></h4>
+<ul>
+<li>fix: keep the running Paket tool when <code>clear-cache</code> empties the global packages folder - <a href="https://github.com/fsprojects/Paket/issues/4116">https://github.com/fsprojects/Paket/issues/4116</a></li>
+<li>fix: <code>paket install</code> imports only the <code>.props</code> and <code>.targets</code> files of the <code>build/native</code> folder of a package into a C++ project, as NuGet does, when the package also has some directly in <code>build</code>: a <code>.vcxproj</code> got both, as the .NET targets of <code>openssl-native</code> 3.5, which fail in a C++ project. The next <code>paket install</code> updates the imports of these projects - <a href="https://github.com/fsprojects/Paket/issues/4304">https://github.com/fsprojects/Paket/issues/4304</a></li>
+<li>fix: <code>paket update</code> with <code>--version</code>, <code>--keep-major</code>, <code>--keep-minor</code> or <code>--keep-patch</code> keeps the <code>clitool</code> packages: it wrote them to <code>paket.lock</code> without <code>clitool: true</code>, and the restore then referenced the tool and its dependencies in the projects as <code>nuget</code> packages. The same goes for each resolution when <code>PAKET_DISABLE_RUNTIME_RESOLUTION</code> is <code>false</code>, and in Paket.Core</li>
+<li>fix: <code>paket install</code> puts back <code>clitool: true</code> in <code>paket.lock</code>, or removes it, when <code>paket.dependencies</code> says otherwise, without changing any version, as after changing <code>nuget</code> to <code>clitool</code> or with a <code>paket.lock</code> that <code>paket update --version</code> wrote: it took the group as up-to-date and left <code>paket.lock</code> as it was</li>
+<li>feat: <code>paket install</code> and <code>paket update</code> warn when a group with a <code>condition</code> has <code>clitool</code> packages: the projects reference them whatever its value</li>
+<li>fix: When Paket fails during the restore or <code>dotnet pack</code> of an SDK-style project, the MSBuild error has the message of Paket, or the one of dotnet when the local tool isn't restored: the errors, which are all that an IDE shows, only had the command and "exited with code 1". The code of this error is now <code>PAKET0002</code> instead of <code>MSB3073</code> - <a href="https://github.com/fsprojects/Paket/issues/4444">https://github.com/fsprojects/Paket/issues/4444</a></li>
+</ul>
 <h4><a name="12-0-3" class="anchor" href="#12-0-3">12.0.3</a></h4>
 <ul>
 <li>perf: Faster <code>paket install</code> with binding redirects: Paket reads no assembly for a project that can't get a redirect, without a package with <code>redirects: on</code> or <code>redirects: force</code>, as by default, or without an <code>app.config</code> or <code>web.config</code> to write them to, reads each assembly once per install, and walks the project references once per group: about 1.2 seconds instead of 6.5 for 120 <code>net8.0</code> projects that reference a library with 50 packages, and 3.2 seconds instead of 12.3 for 150 <code>net48</code> projects with <code>redirects: on</code></li>
@@ -3514,6 +3523,11 @@ BREAKING CHANGE: Removed --hard parameter from all commands.
   <li class="level-4">
     <a href="#Unreleased">
       Unreleased
+    </a>
+  </li>
+  <li class="level-4">
+    <a href="#12-0-4">
+      12.0.4
     </a>
   </li>
   <li class="level-4">

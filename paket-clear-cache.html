@@ -218,6 +218,11 @@ OPTIONS:
 </code></pre></td></tr></table>
 <p>If you add the <code>--verbose</code> flag Paket will run in verbose mode and show detailed information.</p>
 <p>With <code>--log-file [path]</code> you can trace the logged information into a file.</p>
+<h2><a name="The-running-version-of-Paket-is-kept" class="anchor" href="#The-running-version-of-Paket-is-kept">The running version of Paket is kept</a></h2>
+<p>A <a href="https://learn.microsoft.com/dotnet/core/tools/local-tools-how-to-use">local .NET tool</a> runs from the global
+packages folder of NuGet, which <code>paket clear-cache</code> empties. When Paket runs from that folder, the command keeps the
+version of Paket that is running and removes everything else, as the other local tools: run <code>dotnet tool restore</code> to
+get them back.</p>
 
         
     </div>
@@ -228,6 +233,11 @@ OPTIONS:
   <li class="level-1">
     <a href="#paket-clear-cache">
       paket clear-cache
+    </a>
+  </li>
+  <li class="level-2">
+    <a href="#The-running-version-of-Paket-is-kept">
+      The running version of Paket is kept
     </a>
   </li>
 </ul>
