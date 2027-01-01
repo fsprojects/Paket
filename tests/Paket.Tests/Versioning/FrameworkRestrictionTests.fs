@@ -474,3 +474,43 @@ let ``The restriction of a group applied twice is written as when applied once``
 
     once.RepresentedFrameworks
     |> shouldEqual (Set.intersect group.RepresentedFrameworks dependency.RepresentedFrameworks)
+
+[<Test>]
+[<TestCase(">= portable-net461+monoandroid+win8")>]
+[<TestCase(">= portable-net45+win8")>]
+[<TestCase(">= netstandard2.0")>]
+[<TestCase("&& (>= net45) (< netstandard2.0)")>]
+let ``IsMatch accepts the frameworks that the restriction represents`` text =
+    // the first one is for a portable profile that Paket doesn't know, which no framework lists as supported
+    let restriction = Requirements.parseRestrictions text |> fst
+
+    KnownTargetProfiles.AllProfiles
+    |> Set.filter restriction.IsMatch
+    |> shouldEqual restriction.RepresentedFrameworks
+
+[<Test>]
+let ``IsMatch accepts a framework on both sides of an unknown portable profile`` () =
+    let net472 = TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_7_2)
+
+    let isMatch text =
+        (Requirements.parseRestrictions text |> fst).IsMatch net472
+
+    // what Paket writes for the netstandard1.0 group of a package that also has a group for the portable profile
+    isMatch "&& (>= netstandard1.0) (< portable-net461+monoandroid+win8)"
+    |> shouldEqual true
+
+    isMatch ">= portable-net461+monoandroid+win8" |> shouldEqual true
+
+[<Test>]
+let ``IsMatch doesn't accept the groups of two unknown portable profiles that exclude each other`` () =
+    let net472 = TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_7_2)
+
+    let isMatch text =
+        (Requirements.parseRestrictions text |> fst).IsMatch net472
+
+    // what Paket writes for the portable groups of a package that also has a net461 group, which net472 takes
+    isMatch "&& (>= portable-net452+win81) (< portable-net461+monoandroid+win8)"
+    |> shouldEqual false
+
+    isMatch "&& (< portable-net452+win81) (>= portable-net461+monoandroid+win8)"
+    |> shouldEqual false

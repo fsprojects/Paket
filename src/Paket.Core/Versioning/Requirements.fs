@@ -101,10 +101,30 @@ type FrameworkRestrictionP =
     member x.IsMatch(tp: TargetProfile) =
         match x with
         | FrameworkRestrictionP.ExactlyP r -> r = tp
-        | FrameworkRestrictionP.AtLeastP r -> tp.SupportedPlatformsTransitive |> Seq.contains r
+        | FrameworkRestrictionP.AtLeastP r -> r.IsSupportedBy tp
+        | FrameworkRestrictionP.NotP(FrameworkRestrictionP.AtLeastP r) when r.IsUnsupportedPortable ->
+            // Paket writes (< portable) for the group next to the one of the portable profile, in packages where
+            // the frameworks that support this profile, as net472, still need the other group
+            r <> tp
         | FrameworkRestrictionP.NotP(fr) -> fr.IsMatch tp |> not
         | FrameworkRestrictionP.OrP frl -> frl |> List.exists (fun fr -> fr.IsMatch tp)
-        | FrameworkRestrictionP.AndP frl -> frl |> List.forall (fun fr -> fr.IsMatch tp)
+        | FrameworkRestrictionP.AndP frl ->
+            let hasUnsupportedPortable =
+                frl
+                |> List.exists (
+                    function
+                    | FrameworkRestrictionP.AtLeastP r -> r.IsUnsupportedPortable
+                    | _ -> false
+                )
+
+            frl
+            |> List.forall (
+                function
+                // In the group of such a portable profile, (< portable) is the plain negation: read as above, net472
+                // would take the groups of two of these profiles, although each one excludes the other
+                | FrameworkRestrictionP.NotP fr when hasUnsupportedPortable -> fr.IsMatch tp |> not
+                | fr -> fr.IsMatch tp
+            )
 
     /// Returns true if the restriction x is a subset of the restriction y (a restriction basically represents a list, see RepresentedFrameworks)
     /// For example =net46 is a subset of >=netstandard13
