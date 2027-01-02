@@ -1,4 +1,5 @@
 #### Unreleased
+* fix: Use lowercase prerelease versions in NuGet user cache paths, which failed on case-sensitive file systems - https://github.com/fsprojects/Paket/issues/4101
 
 #### 12.0.4
 
