@@ -2,7 +2,7 @@
   "version": 1,
   "cursors": {
     "labelling_after": null,
-    "investigation_after": 4232
+    "investigation_after": 4240
   },
   "issues": [
     {
@@ -28,12 +28,6 @@
       "state": "commented",
       "updated_at": "2026-12-29",
       "note": "no dev-dependency concept; pointed to excludeddependencies; asked for use case"
-    },
-    {
-      "number": 4188,
-      "state": "commented",
-      "updated_at": "2026-12-30",
-      "note": "likely fixed in 12.0.0 (5b731a983); suggested trying 12"
     },
     {
       "number": 4189,
@@ -62,14 +56,20 @@
     {
       "number": 4231,
       "state": "commented",
-      "updated_at": "2027-01-01",
-      "note": "commented: line-ending churn fixed in 12.0.0"
+      "updated_at": "2027-01-02",
+      "note": "fixed in 12.0.0; reporter OK to close; listed for maintainer"
     },
     {
       "number": 4232,
       "state": "commented",
       "updated_at": "2027-01-01",
       "note": "asked for source/package details"
+    },
+    {
+      "number": 4240,
+      "state": "commented",
+      "updated_at": "2027-01-02",
+      "note": "fixed-name File.Move race in ExtractPackageToUserFolder; suggested unique temp copy"
     }
   ],
   "fixes": [
@@ -78,8 +78,8 @@
       "pr": 4521,
       "branch": "repo-assist/fix-issue-4221-inverted-prerelease-range",
       "status": "open",
-      "updated_at": "2027-01-01",
-      "note": "RELEASE_NOTES.md conflict remains; move bullet in a plain commit"
+      "updated_at": "2027-01-02",
+      "note": "release-note conflict fix submitted 2027-01-02; verify applied"
     },
     {
       "issue": 4193,
@@ -94,16 +94,16 @@
       "pr": 4524,
       "branch": "repo-assist/fix-issue-4207-digit-id-segment",
       "status": "open",
-      "updated_at": "2027-01-01",
-      "note": "RELEASE_NOTES.md conflict remains; move bullet in a plain commit"
+      "updated_at": "2027-01-02",
+      "note": "release-note conflict fix submitted 2027-01-02; verify applied"
     },
     {
       "issue": 4100,
       "pr": 4525,
       "branch": "repo-assist/fix-issue-4100-repository-url-warning",
       "status": "open",
-      "updated_at": "2027-01-01",
-      "note": "RELEASE_NOTES.md conflict remains; move bullet in a plain commit"
+      "updated_at": "2027-01-02",
+      "note": "release-note conflict fix submitted 2027-01-02; verify applied"
     },
     {
       "issue": 4101,
@@ -118,24 +118,24 @@
       "pr": 4529,
       "branch": "repo-assist/fix-issue-4117-add-interactive",
       "status": "open",
-      "updated_at": "2027-01-01",
-      "note": "release-note conflict resolved and pushed 2027-01-01"
+      "updated_at": "2027-01-02",
+      "note": "RELEASE_NOTES.md conflict; put bullet directly under #### Unreleased on merge-base file"
     },
     {
       "issue": 4024,
       "pr": 4530,
       "branch": "repo-assist/fix-issue-4024-config-folder-warning",
       "status": "open",
-      "updated_at": "2027-01-01",
-      "note": "release-note conflict resolved and pushed 2027-01-01"
+      "updated_at": "2027-01-02",
+      "note": "RELEASE_NOTES.md conflict; put bullet directly under #### Unreleased on merge-base file"
     },
     {
       "issue": 4073,
       "pr": 4531,
       "branch": "repo-assist/fix-issue-4073-native-build-targets",
       "status": "open",
-      "updated_at": "2027-01-01",
-      "note": "release-note conflict resolved and pushed 2027-01-01"
+      "updated_at": "2027-01-02",
+      "note": "release-note conflict fix submitted 2027-01-02; verify applied"
     }
   ],
   "checks": [
@@ -160,9 +160,14 @@
       "note": "fix MSBuild version condition in Paket.Restore.targets when PR capacity allows"
     },
     {
+      "task": 2,
+      "item": "#4240",
+      "note": "fix NuGetCache.fs nupkg move race when PR capacity allows"
+    },
+    {
       "task": 6,
-      "item": "#4521/#4524/#4525",
-      "note": "fix release-note conflicts with plain commits; push tool refuses merge commits"
+      "item": "#4529/#4530",
+      "note": "resolve release-note conflicts with plain commits"
     }
   ]
 }
