@@ -1,4 +1,5 @@
 #### Unreleased
+* fix: Paket reads the version of a package in a local feed correctly when a segment of the package id starts with a digit, as `Core.Inf.CrossCutting.2DBasic`, and no longer lists it as a version of the package `Core.Inf.CrossCutting` - https://github.com/fsprojects/Paket/issues/4207
 
 #### 12.0.4
 

@@ -404,8 +404,9 @@ let parsePackageInfoFromFileName (fileName: string) : (PackageName * SemVerInfo)
         else
             fileName
 
+    // The major version is a whole segment, so an id segment like "2DBasic" is not the version.
     let regex =
-        Regex("^(?<name>.*?)\.(?<version>\d.*)\.nupkg$", RegexOptions.IgnoreCase)
+        Regex("^(?<name>.*?)\.(?<version>\d+(?:[.+-].*)?)\.nupkg$", RegexOptions.IgnoreCase)
 
     match regex.Match fileName with
     | matchResult when matchResult.Success && matchResult.Groups.Count = 3 ->
