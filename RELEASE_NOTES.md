@@ -1,4 +1,5 @@
 #### Unreleased
+* fix: `paket pack` no longer writes dependency ranges whose prerelease upper bound is below the lower bound - https://github.com/fsprojects/Paket/issues/4221
 
 #### 12.0.4
 
