@@ -1024,6 +1024,7 @@ type FrameworkIdentifier =
         let findNewPlats (known: FrameworkIdentifier list) (lastStep: FrameworkIdentifier list) =
             lastStep
             |> List.collect (fun k -> k.RawSupportedPlatforms)
+            |> List.distinct
             |> List.filter (fun k -> known |> Seq.contains k |> not)
 
         Seq.initInfinite (fun _ -> 1)
@@ -2673,11 +2674,15 @@ module KnownTargetProfiles =
         | None -> failwithf "tried to find portable profile '%s' but it is unknown to paket" name
 
 module SupportCalculation =
+    // walks the whole support graph, for each check of a portable profile that is not in our lists
+    let private getRawSupportedPlatformsTransitive =
+        memoize (fun (fw: FrameworkIdentifier) -> fw.RawSupportedPlatformsTransitive)
+
     let isSupportedNotEqual (portable: PortableProfileType) (other: PortableProfileType) =
         let name, tfs = portable.ProfileName, portable.Frameworks
 
         let otherName, otherfws = other.ProfileName, other.Frameworks
-        let weSupport = tfs |> List.collect (fun tf -> tf.RawSupportedPlatformsTransitive)
+        let weSupport = tfs |> List.collect getRawSupportedPlatformsTransitive
 
         let relevantFrameworks =
             otherfws
@@ -2942,7 +2947,7 @@ module SupportCalculation =
             match y with
             | TargetProfile.PortableProfile y' -> x' = y' || isSupportedNotEqual y' x'
             | TargetProfile.SinglePlatform y' ->
-                y'.RawSupportedPlatformsTransitive
+                getRawSupportedPlatformsTransitive y'
                 |> Seq.exists (fun y'' -> xs' |> Seq.contains y'')
         | _ -> x = y || (getSupportedPlatformsTransitive y |> Set.contains x)
 

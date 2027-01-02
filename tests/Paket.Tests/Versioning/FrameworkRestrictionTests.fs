@@ -474,3 +474,116 @@ let ``The restriction of a group applied twice is written as when applied once``
 
     once.RepresentedFrameworks
     |> shouldEqual (Set.intersect group.RepresentedFrameworks dependency.RepresentedFrameworks)
+
+[<Test>]
+[<TestCase(">= portable-net461+monoandroid+win8")>]
+[<TestCase(">= portable-net45+win8")>]
+[<TestCase(">= netstandard2.0")>]
+[<TestCase("&& (>= net45) (< netstandard2.0)")>]
+let ``IsMatch accepts the frameworks that the restriction represents`` text =
+    // the first one is for a portable profile that Paket doesn't know, which no framework lists as supported
+    let restriction = Requirements.parseRestrictions text |> fst
+
+    KnownTargetProfiles.AllProfiles
+    |> Set.filter restriction.IsMatch
+    |> shouldEqual restriction.RepresentedFrameworks
+
+[<Test>]
+let ``IsMatch accepts a framework on both sides of an unknown portable profile`` () =
+    let net472 = TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_7_2)
+
+    let isMatch text =
+        (Requirements.parseRestrictions text |> fst).IsMatch net472
+
+    // what Paket writes for the netstandard1.0 group of a package that also has a group for the portable profile
+    isMatch "&& (>= netstandard1.0) (< portable-net461+monoandroid+win8)"
+    |> shouldEqual true
+
+    isMatch ">= portable-net461+monoandroid+win8" |> shouldEqual true
+
+[<Test>]
+let ``IsMatch doesn't accept the groups of two unknown portable profiles that exclude each other`` () =
+    let net472 = TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_7_2)
+
+    let isMatch text =
+        (Requirements.parseRestrictions text |> fst).IsMatch net472
+
+    // what Paket writes for the portable groups of a package that also has a net461 group, which net472 takes
+    isMatch "&& (>= portable-net452+win81) (< portable-net461+monoandroid+win8)"
+    |> shouldEqual false
+
+    isMatch "&& (< portable-net452+win81) (>= portable-net461+monoandroid+win8)"
+    |> shouldEqual false
+
+[<Test>]
+let ``Simplify keeps the frameworks above an excluded one`` () =
+    let net471 = TargetProfile.SinglePlatform(DotNetFramework FrameworkVersion.V4_7_1)
+
+    let restriction =
+        FrameworkRestriction.FromOrList [
+            {
+                Literals = [
+                    FrameworkRestrictionLiteral.FromLiteral(AtLeastL net471)
+                    FrameworkRestrictionLiteral.FromNegatedLiteral(ExactlyL net471)
+                ]
+            }
+        ]
+
+    let simplified = FrameworkRestriction.simplify restriction
+    simplified.ToString() |> shouldEqual "&& (NOT (== net471)) (>= net471)"
+
+    simplified.RepresentedFrameworks
+    |> shouldEqual (net471.PlatformsSupporting.Remove net471)
+
+[<Test>]
+[<TestCase("NOT (== net471)")>]
+[<TestCase("&& (NOT (== net471)) (>= net471)")>]
+[<TestCase("|| (&& (NOT (== net48)) (>= net471)) (== netstandard2.0)")>]
+let ``parseRestrictions reads the negation of an exact framework`` text =
+    let parsed, errors = Requirements.parseRestrictions text
+    errors |> Seq.toList |> shouldEqual []
+    parsed.ToString() |> shouldEqual text
+
+[<Test>]
+[<TestCase("not (== net471)")>]
+[<TestCase("&& (not (== net471)) (>= netstandard1.0)")>]
+let ``The restriction of a package in paket.lock can be a negation`` restriction =
+    // paket.lock has the restrictions of the packages in lower case
+    let text =
+        $"""NUGET
+  remote: https://api.nuget.org/v3/index.json
+    DepA (1.0) - restriction: {restriction}"""
+
+    let lockFile = LockFile.Parse("", TestHelpers.toLines text)
+
+    lockFile.ToString().TrimEnd()
+    |> normalizeLineEndings
+    |> shouldEqual (normalizeLineEndings text)
+
+[<Test>]
+let ``Simplify keeps one of two equivalent literals`` () =
+    // (>= x) and (== x) are the same set when nothing else supports x
+    for profile in KnownTargetProfiles.AllProfiles do
+        let atLeast = FrameworkRestriction.AtLeastPlatform profile
+        let exactly = FrameworkRestriction.ExactlyPlatform profile
+
+        (FrameworkRestriction.Or [ atLeast; exactly ]).ToString()
+        |> shouldEqual (atLeast.ToString())
+
+        (FrameworkRestriction.And [ atLeast; exactly ]).ToString()
+        |> shouldEqual (exactly.ToString())
+
+        atLeast.IsSubsetOf exactly
+        |> shouldEqual (Set.isSubset atLeast.RepresentedFrameworks exactly.RepresentedFrameworks)
+
+[<Test>]
+let ``Simplify keeps one of two equivalent literals of an unknown framework`` () =
+    let profile = TargetProfile.SinglePlatform(Native(Debug, NoPlatform, NoVersion))
+
+    (FrameworkRestriction.And [
+        FrameworkRestriction.AtLeastPlatform profile
+        FrameworkRestriction.ExactlyPlatform profile
+        FrameworkRestriction.NotAtLeast(DotNetFramework FrameworkVersion.V2)
+    ])
+        .ToString()
+    |> shouldEqual "== native(Debug,)"

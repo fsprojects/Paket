@@ -1,5 +1,8 @@
 #### Unreleased
 
+* fix: The restore of an SDK-style project no longer leaves out a package restricted to a portable profile that Paket doesn't know, as `>= portable-net461+monoandroid+win8`, for the frameworks that the conditions of `paket install` accept, as `monoandroid10.0`
+* fix: Paket no longer simplifies a framework restriction to `false` when it lists, with both `>=` and `==`, a framework that supports no other one, as `|| (>= native) (== native)`, and it can read `NOT (== net471)`
+
 #### 12.0.4
 
 * fix: keep the running Paket tool when `clear-cache` empties the global packages folder - https://github.com/fsprojects/Paket/issues/4116

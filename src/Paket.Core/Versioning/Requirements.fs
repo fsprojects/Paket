@@ -101,10 +101,30 @@ type FrameworkRestrictionP =
     member x.IsMatch(tp: TargetProfile) =
         match x with
         | FrameworkRestrictionP.ExactlyP r -> r = tp
-        | FrameworkRestrictionP.AtLeastP r -> tp.SupportedPlatformsTransitive |> Seq.contains r
+        | FrameworkRestrictionP.AtLeastP r -> r.IsSupportedBy tp
+        | FrameworkRestrictionP.NotP(FrameworkRestrictionP.AtLeastP r) when r.IsUnsupportedPortable ->
+            // Paket writes (< portable) for the group next to the one of the portable profile, in packages where
+            // the frameworks that support this profile, as net472, still need the other group
+            r <> tp
         | FrameworkRestrictionP.NotP(fr) -> fr.IsMatch tp |> not
         | FrameworkRestrictionP.OrP frl -> frl |> List.exists (fun fr -> fr.IsMatch tp)
-        | FrameworkRestrictionP.AndP frl -> frl |> List.forall (fun fr -> fr.IsMatch tp)
+        | FrameworkRestrictionP.AndP frl ->
+            let hasUnsupportedPortable =
+                frl
+                |> List.exists (
+                    function
+                    | FrameworkRestrictionP.AtLeastP r -> r.IsUnsupportedPortable
+                    | _ -> false
+                )
+
+            frl
+            |> List.forall (
+                function
+                // In the group of such a portable profile, (< portable) is the plain negation: read as above, net472
+                // would take the groups of two of these profiles, although each one excludes the other
+                | FrameworkRestrictionP.NotP fr when hasUnsupportedPortable -> fr.IsMatch tp |> not
+                | fr -> fr.IsMatch tp
+            )
 
     /// Returns true if the restriction x is a subset of the restriction y (a restriction basically represents a list, see RepresentedFrameworks)
     /// For example =net46 is a subset of >=netstandard13
@@ -160,8 +180,8 @@ type FrameworkRestrictionP =
             | FrameworkRestrictionP.AtLeastP x' ->
                 match y with
                 | FrameworkRestrictionP.ExactlyP y' ->
-                    // >=x can only be a subset of =y when it is already the max
-                    x' = y' && x'.SupportedPlatforms.IsEmpty
+                    // >=x can only be a subset of =y when it is already the max, i.e. when nothing else supports it
+                    x' = y' && x'.PlatformsSupporting |> Set.forall (fun p -> p = x')
                 | FrameworkRestrictionP.AtLeastP y' ->
                     // >=x is only a subset of >=y when y is 'smaller" than x
                     y'.IsSmallerThanOrEqual x'
@@ -412,6 +432,23 @@ module FrameworkRestriction =
     let NotAtLeast id =
         NotAtLeastPlatform(TargetProfile.SinglePlatform id)
 
+    /// Removes the literals that `isRedundant literal other` finds redundant with another one, one after the other
+    /// in the given order: of two equivalent literals, as (>= x) and (== x) when nothing else supports x, the last stays.
+    let private removeRedundantLiterals isRedundant orderedLiterals =
+        let rec loop kept literals =
+            match literals with
+            | [] -> List.rev kept
+            | literal :: rest ->
+                let isRedundantWith other =
+                    isRedundant literal other && other <> literal
+
+                if List.exists isRedundantWith rest || List.exists isRedundantWith kept then
+                    loop kept rest
+                else
+                    loop (literal :: kept) rest
+
+        loop [] orderedLiterals
+
     let private simplify' (fr: FrameworkRestriction) =
         /// When we have a restriction like (>=net35 && <net45) || >=net45
         /// then we can "optimize" / simplify to (>=net35 || >= net45)
@@ -458,15 +495,12 @@ module FrameworkRestriction =
             let simplifyAndClause (andClause: FrameworkRestrictionAndList) =
                 let literals = andClause.Literals
 
+                // we filter out literals, for which another literal exists which is a subset,
+                // and keep (== x) rather than an equivalent (>= x)
                 let newLiterals =
                     literals
-                    |> List.filter (fun literal ->
-                        // we filter out literals, for which another literal exists which is a subset
-                        literals
-                        |> Seq.filter (fun l -> l <> literal)
-                        |> Seq.exists (fun otherLiteral -> otherLiteral.RawFormular.IsSubsetOf literal.RawFormular)
-                        |> not
-                    )
+                    |> List.sortDescending
+                    |> removeRedundantLiterals (fun literal other -> other.RawFormular.IsSubsetOf literal.RawFormular)
 
                 if newLiterals.Length <> literals.Length then
                     true, { Literals = newLiterals }
@@ -500,17 +534,22 @@ module FrameworkRestriction =
                     | _ -> None
                 )
 
+            // keep (>= x) rather than an equivalent (== x)
+            let remainingLiterals =
+                simpleOrLiterals
+                |> List.sort
+                |> removeRedundantLiterals (fun literal other -> literal.RawFormular.IsSubsetOf other.RawFormular)
+
             let newOrList =
-                fr.OrFormulas
-                |> List.filter (
-                    function
-                    | { Literals = [ h ] } ->
-                        simpleOrLiterals
-                        |> Seq.filter (fun l -> l <> h)
-                        |> Seq.exists (fun otherLiteral -> h.RawFormular.IsSubsetOf otherLiteral.RawFormular)
-                        |> not
-                    | _ -> true
-                )
+                if remainingLiterals.Length = simpleOrLiterals.Length then
+                    fr.OrFormulas
+                else
+                    fr.OrFormulas
+                    |> List.filter (
+                        function
+                        | { Literals = [ h ] } -> remainingLiterals |> List.contains h
+                        | _ -> true
+                    )
 
             if newOrList.Length < fr.OrFormulas.Length then
                 FrameworkRestriction.WithOrListInternal newOrList fr
@@ -541,24 +580,22 @@ module FrameworkRestriction =
             let newOrList =
                 fr.OrFormulas
                 |> List.filter (fun andList ->
-                    let normalizeLiterals =
-                        andList.Literals
-                        |> List.map (
-                            function
-                            | {
-                                  LiteraL = FrameworkRestrictionLiteralI.ExactlyL l
-                                  IsNegated = n
-                              } -> {
-                                LiteraL = FrameworkRestrictionLiteralI.AtLeastL l
-                                IsNegated = n
-                              }
-                            | lit -> lit
-                        )
+                    let contains literal =
+                        andList.Literals |> List.contains literal
 
                     let foundLiteralAndNegation =
-                        normalizeLiterals
-                        |> Seq.exists (fun l ->
-                            normalizeLiterals |> Seq.contains { l with IsNegated = not l.IsNegated }
+                        andList.Literals
+                        |> List.exists (fun l ->
+                            contains { l with IsNegated = not l.IsNegated }
+                            || match l with
+                               | {
+                                     LiteraL = FrameworkRestrictionLiteralI.ExactlyL tp
+                                     IsNegated = false
+                                 } ->
+                                   // (== x) is part of (>= x), but not the other way around:
+                                   // (>= x) && (NOT (== x)) is everything above x
+                                   contains (FrameworkRestrictionLiteral.FromNegatedLiteral(AtLeastL tp))
+                               | _ -> false
                         )
 
                     not foundLiteralAndNegation
@@ -1008,7 +1045,9 @@ let private parseRestrictionsRaw skipSimplify (text: string) =
         found <- found || isAndAnd
         let isOrOr = not found && h.StartsWith "||"
         found <- found || isOrOr
-        let isNot = not found && h.StartsWith "NOT"
+        // paket.lock has the restrictions of the packages in lower case
+        let isNot = not found && h.StartsWith("NOT", StringComparison.OrdinalIgnoreCase)
+
         found <- found || isNot
         let isTrue = not found && h.StartsWith "true"
         found <- found || isTrue
@@ -1097,9 +1136,9 @@ let private parseRestrictionsRaw skipSimplify (text: string) =
 
             operands |> List.rev |> f, next
         | h when isNot ->
-            let next = h.Substring 2
+            let next = (h.Substring 3).TrimStart()
 
-            if next.TrimStart().StartsWith "(" then
+            if next.StartsWith "(" then
                 let operand, remaining = parseOperator (next.Substring 1)
                 let remaining = remaining.TrimStart()
 
