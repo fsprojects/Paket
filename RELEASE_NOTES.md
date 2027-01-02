@@ -1,4 +1,5 @@
 #### Unreleased
+* fix: `paket pack` warns when a template file has a `repositoryUrl` without a `repositoryType`, instead of leaving it out of the nuspec silently - https://github.com/fsprojects/Paket/issues/4100
 
 #### 12.0.4
 
